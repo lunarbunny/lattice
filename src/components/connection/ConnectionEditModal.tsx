@@ -143,6 +143,11 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
 
   const otherDevices = devices.filter((d) => d.id !== device.id);
 
+  const sortedPortTemplates = useMemo(
+    () => [...portTemplates].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+    [portTemplates],
+  );
+
   /* ---- port template panel state ---- */
   const [templatePanelOpen, setTemplatePanelOpen] = useState(false);
   const [templateOverrides, setTemplateOverrides] = useState<Record<string, string>>({});
@@ -979,7 +984,7 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
                           onChange={(e) => setDeviceTemplate(dev!.name, e.target.value)}
                         >
                           <option value="">None</option>
-                          {portTemplates.map((t) => (
+                          {sortedPortTemplates.map((t) => (
                             <option key={t.name} value={t.name}>{t.name}</option>
                           ))}
                         </select>

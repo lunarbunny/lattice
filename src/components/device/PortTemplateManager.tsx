@@ -8,9 +8,11 @@ import { IconEdit, IconTrash } from "../Icons";
 
 interface PortTemplateManagerProps {
   onNewTemplate: () => void;
+  /** Hide the built-in header when the manager is hosted inside another shell. */
+  hideHeader?: boolean;
 }
 
-export default function PortTemplateManager({ onNewTemplate }: PortTemplateManagerProps) {
+export default function PortTemplateManager({ onNewTemplate, hideHeader = false }: PortTemplateManagerProps) {
   const { portTemplates, devices, removePortTemplate } = useDatastore();
   const [showModal, setShowModal] = useState(false);
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -23,6 +25,11 @@ export default function PortTemplateManager({ onNewTemplate }: PortTemplateManag
     }
     return map;
   }, [devices]);
+
+  const sortedTemplates = useMemo(
+    () => [...portTemplates].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+    [portTemplates],
+  );
 
   const openEdit = (name: string) => { setEditingName(name); setShowModal(true); };
 
@@ -44,25 +51,27 @@ export default function PortTemplateManager({ onNewTemplate }: PortTemplateManag
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center justify-between border-b border-line px-3 py-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
-          Port templates
-          <span className="ml-1.5 text-brand">{portTemplates.length}</span>
-        </p>
-        <button
-          onClick={onNewTemplate}
-          className="rounded-md p-1 text-faint transition-colors hover:bg-brand/10 hover:text-brand"
-          title="New template"
-        >
-          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-            <path d="M8 3v10M3 8h10" />
-          </svg>
-        </button>
-      </div>
+      {!hideHeader && (
+        <div className="flex shrink-0 items-center justify-between border-b border-line px-3 py-2">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-faint">
+            Port templates
+            <span className="ml-1.5 text-brand">{portTemplates.length}</span>
+          </p>
+          <button
+            onClick={onNewTemplate}
+            className="rounded-md p-1 text-faint transition-colors hover:bg-brand/10 hover:text-brand"
+            title="New template"
+          >
+            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M8 3v10M3 8h10" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5">
         <div className="space-y-0.5">
-          {portTemplates.map((t) => {
+          {sortedTemplates.map((t) => {
             const used = usage.get(t.name) ?? 0;
             const portCount = expandAll(t.ports).length;
             return (

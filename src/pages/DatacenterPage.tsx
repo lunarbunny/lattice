@@ -5,10 +5,8 @@ import { notifyImport } from "../lib/helpers";
 import { navigate } from "../lib/router";
 import RackManager from "../components/rack/RackManager";
 import DeviceManager from "../components/device/DeviceManager";
-import PortTemplateManager from "../components/device/PortTemplateManager";
 import DeviceConnectionsPanel from "../components/connection/DeviceConnectionsPanel";
 import RackGroupEditModal from "../components/rack/RackGroupEditModal";
-import PortTemplateEditModal from "../components/device/PortTemplateEditModal";
 import {
   IconUpload,
   IconArrowLeft,
@@ -18,8 +16,6 @@ import {
   IconX,
 } from "../components/Icons";
 
-type LeftTab = "racks" | "templates";
-
 export default function DatacenterPage() {
   const { devices, racks, connections, portTemplates, importText, clearAll } = useDatastore();
   const { push } = useToast();
@@ -28,10 +24,8 @@ export default function DatacenterPage() {
   const [copied, setCopied] = useState(false);
   const [armedClear, setArmedClear] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [leftTab, setLeftTab] = useState<LeftTab>("racks");
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [showRackModal, setShowRackModal] = useState(false);
-  const [showTemplateModal, setShowTemplateModal] = useState(false);
   const disarmTimer = useRef<number | null>(null);
   const dragDepth = useRef(0);
 
@@ -214,33 +208,9 @@ export default function DatacenterPage() {
 
       {/* ---- Grid ---- */}
       <div className="min-h-0 flex-1 grid grid-rows-1 grid-cols-[2fr_5fr_5fr] overflow-hidden">
-        {/* Left column — tabs */}
-        <div className="flex min-h-0 flex-col border-r border-line">
-          <div className="min-h-0 flex-1 overflow-hidden">
-            {leftTab === "racks" ? (
-              <RackManager onNewGroup={() => setShowRackModal(true)} />
-            ) : (
-              <PortTemplateManager onNewTemplate={() => setShowTemplateModal(true)} />
-            )}
-          </div>
-          <div className="flex shrink-0 border-t border-line">
-            <button
-              onClick={() => setLeftTab("racks")}
-              className={`flex-1 py-2 text-center font-mono text-[10.5px] font-semibold uppercase tracking-[0.15em] transition-colors ${
-                leftTab === "racks" ? "text-brand border-t-2 border-brand -mt-px" : "text-faint hover:text-mute"
-              }`}
-            >
-              Racks
-            </button>
-            <button
-              onClick={() => setLeftTab("templates")}
-              className={`flex-1 py-2 text-center font-mono text-[10.5px] font-semibold uppercase tracking-[0.15em] transition-colors ${
-                leftTab === "templates" ? "text-brand border-t-2 border-brand -mt-px" : "text-faint hover:text-mute"
-              }`}
-            >
-              Templates
-            </button>
-          </div>
+        {/* Left column — racks */}
+        <div className="min-h-0 overflow-hidden border-r border-line">
+          <RackManager onNewGroup={() => setShowRackModal(true)} />
         </div>
 
         {/* Middle — devices */}
@@ -301,11 +271,6 @@ export default function DatacenterPage() {
       {/* ---- Rack group modal ---- */}
       {showRackModal && (
         <RackGroupEditModal onClose={() => setShowRackModal(false)} />
-      )}
-
-      {/* ---- Template modal ---- */}
-      {showTemplateModal && (
-        <PortTemplateEditModal onClose={() => setShowTemplateModal(false)} />
       )}
     </div>
   );

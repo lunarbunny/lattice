@@ -5,11 +5,13 @@ import { ToastProvider } from "./components/Toast";
 import MainPage from "./pages/MainPage";
 import DatacenterPage from "./pages/DatacenterPage";
 import SamplePickerModal from "./components/sample/SamplePickerModal";
-import { LogoMark, IconList, IconArrowLeft, IconSamples, IconX } from "./components/Icons";
+import PortTemplateManagerModal from "./components/device/PortTemplateManagerModal";
+import { LogoMark, IconList, IconArrowLeft, IconSamples, IconBraces, IconX } from "./components/Icons";
 
 function TopBar({ route }: { route: ReturnType<typeof useRoute> }) {
   const { devices, isPreview, previewName, exitPreview } = useDatastore();
   const [showSamples, setShowSamples] = useState(false);
+  const [showPortTemplates, setShowPortTemplates] = useState(false);
 
   return (
     <>
@@ -54,6 +56,14 @@ function TopBar({ route }: { route: ReturnType<typeof useRoute> }) {
                 <IconSamples className="h-4 w-4" size={16} />
               </button>
               <button
+                onClick={() => setShowPortTemplates(true)}
+                title="Port templates"
+                className="flex items-center justify-center rounded-lg border border-line bg-raised/70 p-2 text-mute transition-all hover:border-brand/60 hover:bg-brand/10 hover:text-brand active:scale-[0.97]"
+                aria-label="Port templates"
+              >
+                <IconBraces className="h-4 w-4" size={16} />
+              </button>
+              <button
                 onClick={() => navigate("/datacenter")}
                 className="flex items-center gap-2 rounded-lg border border-line bg-raised/70 px-3.5 py-2 text-[13px] font-semibold text-txt transition-all hover:border-brand/60 hover:bg-brand/10 hover:text-brand active:scale-[0.97]"
               >
@@ -77,6 +87,9 @@ function TopBar({ route }: { route: ReturnType<typeof useRoute> }) {
       </header>
 
       {showSamples && <SamplePickerModal onClose={() => setShowSamples(false)} />}
+      {showPortTemplates && (
+        <PortTemplateManagerModal onClose={() => setShowPortTemplates(false)} />
+      )}
     </>
   );
 }
