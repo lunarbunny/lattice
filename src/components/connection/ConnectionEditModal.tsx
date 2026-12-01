@@ -141,7 +141,15 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
   const { devices, connections, portTemplates, addConnection, updateConnection, removeConnection, updateDevice } = useDatastore();
   const { push } = useToast();
 
-  const otherDevices = devices.filter((d) => d.id !== device.id);
+  // Same-rack devices first so nearby endpoints are at the top of the list.
+  const otherDevices = devices
+    .filter((d) => d.id !== device.id)
+    .sort((a, b) => {
+      const aSameRack = !!device.rackId && a.rackId === device.rackId;
+      const bSameRack = !!device.rackId && b.rackId === device.rackId;
+      if (aSameRack !== bSameRack) return aSameRack ? -1 : 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
 
   const sortedPortTemplates = useMemo(
     () => [...portTemplates].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
