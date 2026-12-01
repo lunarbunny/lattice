@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useDatastore } from "../../store";
 import { useToast } from "../Toast";
 import { inferType } from "../../lib/layout/topology";
-import { findNextRackSlot } from "../../lib/helpers";
+import { findNextRackSlot, nextAvailableDeviceName } from "../../lib/helpers";
 import { resolveRack } from "../../lib/importer";
 import type { Device } from "../../lib/types";
 import { TYPE_META } from "../../lib/types";
@@ -44,13 +44,6 @@ interface DeviceFormState {
 let entryCounter = 0;
 function nextEntryKey() {
   return `dev-${++entryCounter}`;
-}
-
-function incrementTrailingNumber(name: string): string {
-  const match = name.match(/^(.*?)(\d+)$/);
-  if (!match) return name;
-  const num = parseInt(match[2], 10) + 1;
-  return match[1] + String(num).padStart(match[2].length, "0");
 }
 
 const emptyForm: DeviceFormState = { key: nextEntryKey(), name: "", model: "", notes: "", rackId: "", mountIndex: undefined, size: 1, showNotes: false, customModel: false };
@@ -132,7 +125,12 @@ export default function DeviceManager({ selectedId, onSelectDevice }: DeviceMana
     const newKey = nextEntryKey();
     setAddEntries((prev) => {
       const last = prev[prev.length - 1];
-      const newEntry = { ...last, key: newKey, name: incrementTrailingNumber(last.name), mountIndex: undefined as number | undefined };
+      const taken = [
+        ...devices.map((d) => d.name),
+        ...connections.flatMap((c) => [c.srcDevice, c.dstDevice]),
+        ...prev.map((e) => e.name),
+      ];
+      const newEntry = { ...last, key: newKey, name: nextAvailableDeviceName(last.name, taken), mountIndex: undefined as number | undefined };
 
       const rackId = sharedRackId || last.rackId;
       if (rackId && last.mountIndex) {

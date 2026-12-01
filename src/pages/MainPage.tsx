@@ -6,7 +6,7 @@ import TopologyCanvas from "../components/views/canvas/TopologyCanvas";
 import RackCanvas from "../components/views/canvas/RackCanvas";
 import { buildRackLayout } from "../lib/layout/rack";
 import DeviceDrawer from "../components/device/DeviceDrawer";
-import { getPrimaryIp, notifyImport, findNextRackSlot } from "../lib/helpers";
+import { getPrimaryIp, notifyImport, findNextRackSlot, nextAvailableDeviceName } from "../lib/helpers";
 import { navigate } from "../lib/router";
 import { inferType } from "../lib/layout/topology";
 import { resolveRack } from "../lib/importer";
@@ -269,7 +269,11 @@ export default function MainPage({ focusId }: { focusId: string | null }) {
                 if (!rack) return;
                 const targetU = findNextRackSlot(rack, devices, d.mountIndex, d.size, rackUOrder);
                 if (targetU === null) return;
-                addDevice({ name: d.name, notes: d.notes, model: d.model, rackId: d.rackId, mountIndex: targetU, size: d.size, isGateway: d.isGateway });
+                const takenNames = [
+                  ...devices.map((dev) => dev.name),
+                  ...connections.flatMap((c) => [c.srcDevice, c.dstDevice]),
+                ];
+                addDevice({ name: nextAvailableDeviceName(d.name, takenNames), notes: d.notes, model: d.model, rackId: d.rackId, mountIndex: targetU, size: d.size, isGateway: d.isGateway });
               }}
               onMoveDevice={(deviceId, rackId, mountIndex) => updateDevice(deviceId, { rackId, mountIndex })}
               onDeleteDevice={(d) => setDeleteDevice(d)}

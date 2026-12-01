@@ -44,6 +44,24 @@ export function incrementTrailingNumber(name: string): string {
   return match[1] + String(num).padStart(match[2].length, "0");
 }
 
+/**
+ * Pick a name for a cloned device that is not already in use. Connections are
+ * keyed by device name, so a clone reusing its source's name would inherit the
+ * source's links — always give clones a fresh name.
+ */
+export function nextAvailableDeviceName(baseName: string, takenNames: Iterable<string>): string {
+  const base = baseName.trim();
+  const taken = new Set<string>();
+  for (const name of takenNames) taken.add(name.trim().toLowerCase());
+  let candidate = incrementTrailingNumber(base);
+  if (candidate === base) candidate = `${base}-2`;
+  while (taken.has(candidate.toLowerCase())) {
+    const next = incrementTrailingNumber(candidate);
+    candidate = next === candidate ? `${candidate}-2` : next;
+  }
+  return candidate;
+}
+
 export function notifyImport(
   res: { error?: string; summary?: ImportSummary },
   push: (kind: "success" | "warning" | "error", title: string, detail?: string) => void,

@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useDatastore } from "../../store";
 import { useToast } from "../Toast";
 import type { Device } from "../../lib/types";
-import { findNextRackSlot, incrementTrailingNumber } from "../../lib/helpers";
+import { findNextRackSlot, nextAvailableDeviceName } from "../../lib/helpers";
 import MutableList from "../fields/MutableList";
 import { IconX, IconChevronDown, IconPlus } from "../Icons";
 
@@ -36,13 +36,23 @@ interface Props {
 }
 
 export default function DeviceEditModal({ device, defaultRackId, defaultMountIndex, cloneFrom, rackUOrder = "bottom", onClose }: Props) {
-  const { devices, racks, updateDevice, addDevice } = useDatastore();
+  const { devices, racks, connections, updateDevice, addDevice } = useDatastore();
   const { push } = useToast();
   const isCreate = !device;
 
   const uniqueModels = useMemo(
     () => [...new Set(devices.map((d) => d.model).filter((m): m is string => !!m))].sort(),
     [devices],
+  );
+
+  // Names already used by devices or connections — clones must avoid both so
+  // they start with no links.
+  const takenNames = useMemo(
+    () => [
+      ...devices.map((d) => d.name),
+      ...connections.flatMap((c) => [c.srcDevice, c.dstDevice]),
+    ],
+    [devices, connections],
   );
 
   // Single device form state (for edit mode)
@@ -63,7 +73,7 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
     if (!isCreate) return [];
     const entry = { ...emptyForm, key: nextEntryKey() };
     if (cloneFrom) {
-      entry.name = cloneFrom.name;
+      entry.name = nextAvailableDeviceName(cloneFrom.name, takenNames);
       entry.model = cloneFrom.model ?? "";
       entry.notes = cloneFrom.notes;
       entry.size = cloneFrom.size;
@@ -168,7 +178,8 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
     const newKey = nextEntryKey();
     setAddEntries((prev) => {
       const last = prev[prev.length - 1];
-      const newEntry = { ...last, key: newKey, name: incrementTrailingNumber(last.name), mountIndex: undefined as number | undefined };
+      const taken = [...takenNames, ...prev.map((e) => e.name)];
+      const newEntry = { ...last, key: newKey, name: nextAvailableDeviceName(last.name, taken), mountIndex: undefined as number | undefined };
 
       if (last.rackId && last.mountIndex) {
         const rack = racks.find(r => r.id === last.rackId);
