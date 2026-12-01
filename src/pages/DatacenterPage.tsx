@@ -213,9 +213,9 @@ export default function DatacenterPage() {
       </div>
 
       {/* ---- Grid ---- */}
-      <div className="min-h-0 flex-1 grid grid-cols-[2fr_5fr_5fr]">
+      <div className="min-h-0 flex-1 grid grid-rows-1 grid-cols-[2fr_5fr_5fr] overflow-hidden">
         {/* Left column — tabs */}
-        <div className="flex flex-col border-r border-line">
+        <div className="flex min-h-0 flex-col border-r border-line">
           <div className="min-h-0 flex-1 overflow-hidden">
             {leftTab === "racks" ? (
               <RackManager onNewGroup={() => setShowRackModal(true)} />
