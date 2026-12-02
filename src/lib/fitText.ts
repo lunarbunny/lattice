@@ -1,6 +1,7 @@
 // Canvas-based text measurement and truncation to fit device names within a pixel width.
 
 export const NAME_FONT = "600 11.5px 'IBM Plex Sans', sans-serif";
+export const SUBLABEL_FONT = "9.5px 'IBM Plex Mono', monospace";
 
 const measureCache = new Map<string, number>();
 let mctx: CanvasRenderingContext2D | null = null;

@@ -16,3 +16,4 @@ export const KEY_RACK_U_ORDER = "lattice.rackUOrder.v1";
 export const KEY_RACK_LABEL_MODE = "lattice.rackLabelMode.v1";
 
 export type ViewMode = "topology" | "network" | "rack";
+export type RackLabelMode = "connection" | "model";

@@ -1,11 +1,10 @@
 import { ToggleSwitch, SegmentedText, SegmentedIcons } from "./fields/OptionPicker";
 import { IconLayoutHorizontal, IconLayoutVertical, IconBezierLine, IconOrthogonalLine, IconAlignTop, IconAlignBottom } from "./Icons";
 
-import type { ViewMode } from "../lib/storage";
+import type { ViewMode, RackLabelMode } from "../lib/storage";
 type CableStyle = "bezier" | "orthogonal";
 type RackAlign = "top" | "bottom";
 type RackUOrder = "top" | "bottom";
-type RackLabelMode = "name" | "model";
 
 const SPACING_OPTIONS = {
   horizontal: [
@@ -120,7 +119,7 @@ export default function ViewControlBar({
                 {rackLabelMode !== undefined && onRackLabelModeChange && (
                   <SegmentedText
                     options={[
-                      { label: "Name", value: "name" as RackLabelMode },
+                      { label: "Connection", value: "connection" as RackLabelMode },
                       { label: "Model", value: "model" as RackLabelMode },
                     ]}
                     value={rackLabelMode}

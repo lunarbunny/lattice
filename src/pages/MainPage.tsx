@@ -13,7 +13,7 @@ import { resolveRack } from "../lib/importer";
 import { parseCidr } from "../lib/cidr";
 import type { Device } from "../lib/types";
 import { usePersistedState } from "../lib/usePersistedState";
-import type { ViewMode } from "../lib/storage";
+import type { ViewMode, RackLabelMode } from "../lib/storage";
 import {
   KEY_VIEW, KEY_TOPOLOGY_LAYOUT, KEY_TOPOLOGY_V_SPACING, KEY_TOPOLOGY_H_SPACING,
   KEY_RACK_CABLE_STYLE, KEY_RACK_ALIGN, KEY_RACK_U_ORDER, KEY_RACK_LABEL_MODE,
@@ -108,8 +108,8 @@ export default function MainPage({ focusId }: { focusId: string | null }) {
   const [rackUOrder, setRackUOrder] = usePersistedState<"top" | "bottom">(KEY_RACK_U_ORDER, "bottom", (v) =>
     v === "top" ? "top" : "bottom",
   );
-  const [rackLabelMode, setRackLabelMode] = usePersistedState<"name" | "model">(KEY_RACK_LABEL_MODE, "name", (v) =>
-    v === "model" ? "model" : "name",
+  const [rackLabelMode, setRackLabelMode] = usePersistedState<RackLabelMode>(KEY_RACK_LABEL_MODE, "connection", (v) =>
+    v === "model" ? "model" : "connection",
   );
   const leafSpacing = topologyHorizontal ? topologyHSpacing : topologyVSpacing;
   const [hoveredConnId, setHoveredConnId] = useState<string | null>(null);

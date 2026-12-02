@@ -3,7 +3,7 @@ import { TYPE_META } from "../../lib/types";
 import type { DeviceLinkState } from "../../lib/helpers";
 import { TypeIcon } from "../Icons";
 import { Colour } from "../../lib/colours";
-import { fitText, NAME_FONT } from "../../lib/fitText";
+import { fitText, NAME_FONT, SUBLABEL_FONT } from "../../lib/fitText";
 
 interface DeviceCardProps {
   width: number;
@@ -78,7 +78,7 @@ export default function DeviceCard({
         {sublabel && (
           <text x={30} y={24.5} fontSize={9.5}
             fontFamily="IBM Plex Mono, monospace" fill={Colour.textSublabel}>
-            {sublabel}
+            {fitText(sublabel, w - 30 - 18, SUBLABEL_FONT)}
           </text>
         )}
       </g>

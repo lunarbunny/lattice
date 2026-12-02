@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, memo } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import type { Connection, Device } from "../../../lib/types";
+import type { Connection, Device, DeviceType } from "../../../lib/types";
 import { TYPE_META } from "../../../lib/types";
 import { inferType } from "../../../lib/layout/topology";
 import type { RackLayout } from "../../../lib/layout/rack";
@@ -20,6 +20,15 @@ import ConnectionGroupHoverCard from "../../connection/ConnectionGroupHoverCard"
 import { getDeviceSublabel, getDeviceLinkState } from "../../../lib/helpers";
 import { fitText, NAME_FONT } from "../../../lib/fitText";
 import { Colour } from "../../../lib/colours";
+import type { RackLabelMode } from "../../../lib/storage";
+
+/** Secondary card line: model name, or the live link summary with device height. */
+function rackSublabel(device: Device, connections: Connection[], type: DeviceType, mode: RackLabelMode): string {
+  if (mode === "model" && device.model) return device.model;
+  const base = getDeviceSublabel(device, connections, type);
+  if (!base) return "";
+  return device.size > 1 ? `${base} · ${device.size}U` : base;
+}
 
 function uRange(s: MountedDevice): string {
   const end = s.u + s.device.size - 1;
@@ -51,7 +60,7 @@ interface RackColumnProps {
   dragInfo: RackDragInfo;
   cableStyle: "bezier" | "orthogonal";
   rackUOrder: "top" | "bottom";
-  rackLabelMode: "name" | "model";
+  rackLabelMode: RackLabelMode;
   isHovered: boolean;
   devices: Device[];
   onSlotPointerDown: (e: ReactPointerEvent, deviceId: string, groupX: number, groupY: number, rackX: number, slotY: number, size: number) => void;
@@ -89,10 +98,8 @@ const RackColumn = memo(function RackColumn({
 
   const renderSlot = (s: MountedDevice, _idx: number) => {
     const d = s.device;
-    const displayName = rackLabelMode === "model" && d.model ? d.model : d.name;
-    const isDimmed = rackLabelMode === "model" && !d.model;
     const t = inferType(d.name, d.model);
-    const sublabel = getDeviceSublabel(d, connections, t);
+    const sublabel = rackSublabel(d, connections, t, rackLabelMode);
     const linkState = getDeviceLinkState(d, connections, t);
     const slotY = rackUOrder === "bottom"
       ? cy + (units - s.u - d.size + 1) * U_H + SLOT_PAD
@@ -143,11 +150,11 @@ const RackColumn = memo(function RackColumn({
       >
         <g>
           <DeviceCard
-            width={contentW} height={bh} type={t} name={displayName}
-            sublabel={sublabel ? (d.size > 1 ? `${sublabel} · ${d.size}U` : sublabel) : ""}
+            width={contentW} height={bh} type={t} name={d.name}
+            sublabel={sublabel}
             linkState={linkState}
             isSelected={isSel} isHover={isHover}
-            dimmed={isDimmed} alwaysShowDot={t === "patch"}
+            alwaysShowDot={t === "patch"}
           />
         </g>
       </g>
@@ -294,7 +301,7 @@ interface Props {
   cableStyle?: "bezier" | "orthogonal";
   layout: RackLayout;
   rackUOrder?: "top" | "bottom";
-  rackLabelMode?: "name" | "model";
+  rackLabelMode?: RackLabelMode;
   onEditDevice?: (device: Device) => void;
   onEditConnections?: (device: Device) => void;
   onEditRackGroup?: (groupName: string) => void;
@@ -305,7 +312,7 @@ interface Props {
   onMoveDevice?: (deviceId: string, rackId: string | undefined, mountIndex: number | undefined) => void;
 }
 
-export default function RackCanvas({ devices, connections, selectedId, onSelect, externalHoverConnId, drawerOpen, drawerWidth, cableStyle = "bezier", layout, rackUOrder = "bottom", rackLabelMode = "name", onEditDevice, onEditConnections, onEditRackGroup, onAddDeviceToRack, onCloneDevice, onQuickCloneDevice, onDeleteDevice, onMoveDevice }: Props) {
+export default function RackCanvas({ devices, connections, selectedId, onSelect, externalHoverConnId, drawerOpen, drawerWidth, cableStyle = "bezier", layout, rackUOrder = "bottom", rackLabelMode = "connection", onEditDevice, onEditConnections, onEditRackGroup, onAddDeviceToRack, onCloneDevice, onQuickCloneDevice, onDeleteDevice, onMoveDevice }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -389,10 +396,8 @@ export default function RackCanvas({ devices, connections, selectedId, onSelect,
 
   const renderUnrackedDevice = (u: UnrackedEntry, idx: number) => {
     const d = u.device;
-    const displayName = rackLabelMode === "model" && d.model ? d.model : d.name;
-    const isDimmed = rackLabelMode === "model" && !d.model;
     const t = inferType(d.name, d.model);
-    const sublabel = getDeviceSublabel(d, connections, t);
+    const sublabel = rackSublabel(d, connections, t, rackLabelMode);
     const linkState = getDeviceLinkState(d, connections, t);
     const isSel = selectedId === d.id;
     const isHover = hoverId === d.id;
@@ -432,10 +437,10 @@ export default function RackCanvas({ devices, connections, selectedId, onSelect,
       >
         <g className={!mountRef.current ? "unit-in" : undefined} style={{ animationDelay: `${Math.min(idx, 22) * 28}ms` }}>
           <DeviceCard
-            width={cw} height={bh} type={t} name={displayName}
+            width={cw} height={bh} type={t} name={d.name}
             sublabel={sublabel} linkState={linkState}
             isSelected={isSel} isHover={isHover}
-            dimmed={isDimmed} alwaysShowDot={t === "patch"}
+            alwaysShowDot={t === "patch"}
           />
         </g>
       </g>
@@ -835,8 +840,7 @@ export default function RackCanvas({ devices, connections, selectedId, onSelect,
         {dragVisuals && (() => {
           const dev = devices.find(d => d.id === dragVisuals.deviceId);
           if (!dev) return null;
-          const ghostLabel = rackLabelMode === "model" && dev.model ? dev.model : dev.name;
-          const ghostDimmed = rackLabelMode === "model" && !dev.model;
+          const ghostLabel = dev.name;
           const t = inferType(dev.name, dev.model);
           const col = TYPE_META[t].color;
           const ghostW = 182;
@@ -854,7 +858,7 @@ export default function RackCanvas({ devices, connections, selectedId, onSelect,
                 fontSize={11.5}
                 fontWeight={600}
                 fontFamily="IBM Plex Sans, sans-serif"
-                fill={ghostDimmed ? Colour.textTertiary : Colour.textName}
+                fill={Colour.textName}
               >
                 {fitText(ghostLabel, ghostW - 48, NAME_FONT)}
               </text>
