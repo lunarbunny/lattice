@@ -295,18 +295,19 @@ export const IconDownload = (p: IconProps) => (
   </Base>
 );
 
-export const IconBraces = (p: IconProps) => (
-  <Base {...p}>
-    <path d="M8.5 4C7 4 6 5 6 6.5v2C6 10 5 11 3.8 11v2C5 13 6 14 6 15.5v2C6 19 7 20 8.5 20M15.5 4c1.5 0 2.5 1 2.5 2.5v2c0 1.5 1 2.5 2.2 2.5v2c-1.2 0-2.2 1-2.2 2.5v2c0 1.5-1 2.5-2.5 2.5" />
-  </Base>
-);
-
-export const IconSamples = (p: IconProps) => (
+export const IconPorts = (p: IconProps) => (
   <Base {...p}>
     <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
     <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
     <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
     <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+  </Base>
+);
+
+export const IconSamples = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 6.6C10.2 5.1 7.6 4.5 4.4 4.8v12.9c3.2-.3 5.8.3 7.6 1.8 1.8-1.5 4.4-2.1 7.6-1.8V4.8c-3.2-.3-5.8.3-7.6 1.8z" />
+    <path d="M12 6.6v12.9" />
   </Base>
 );
 

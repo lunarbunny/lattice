@@ -6,7 +6,7 @@ import MainPage from "./pages/MainPage";
 import DatacenterPage from "./pages/DatacenterPage";
 import SamplePickerModal from "./components/sample/SamplePickerModal";
 import PortTemplateManagerModal from "./components/device/PortTemplateManagerModal";
-import { LogoMark, IconList, IconArrowLeft, IconSamples, IconBraces, IconX } from "./components/Icons";
+import { LogoMark, IconList, IconArrowLeft, IconSamples, IconPorts, IconX } from "./components/Icons";
 
 function TopBar({ route }: { route: ReturnType<typeof useRoute> }) {
   const { devices, isPreview, previewName, exitPreview } = useDatastore();
@@ -50,6 +50,7 @@ function TopBar({ route }: { route: ReturnType<typeof useRoute> }) {
             <>
               <button
                 onClick={() => setShowSamples(true)}
+                title="Sample networks"
                 className="flex items-center justify-center rounded-lg border border-line bg-raised/70 p-2 text-mute transition-all hover:border-brand/60 hover:bg-brand/10 hover:text-brand active:scale-[0.97]"
                 aria-label="Sample networks"
               >
@@ -61,7 +62,7 @@ function TopBar({ route }: { route: ReturnType<typeof useRoute> }) {
                 className="flex items-center justify-center rounded-lg border border-line bg-raised/70 p-2 text-mute transition-all hover:border-brand/60 hover:bg-brand/10 hover:text-brand active:scale-[0.97]"
                 aria-label="Port templates"
               >
-                <IconBraces className="h-4 w-4" size={16} />
+                <IconPorts className="h-4 w-4" size={16} />
               </button>
               <button
                 onClick={() => navigate("/datacenter")}
