@@ -72,7 +72,7 @@ export function useConnectionRouting({
         for (const s of r.slots) {
           const bh = s.device.size * U_H - 6;
           const y = rackUOrder === "bottom"
-            ? cy + (r.units - s.u) * U_H + 3
+            ? cy + (r.units - s.u - s.device.size + 1) * U_H + 3
             : cy + (s.u - 1) * U_H + 3;
           map.set(s.device.name.toLowerCase(), {
             x: contentX + contentW - 7.5 + DOT_R,
