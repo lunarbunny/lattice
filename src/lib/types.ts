@@ -4,12 +4,9 @@ export type DeviceType =
   | "router"
   | "firewall"
   | "switch"
-  | "ap"
   | "server"
-  | "kvm"
-  | "power"
   | "patch"
-  | "accessory";
+  | "other";
 
 /** Reference to the device-side IP of a connection port, optionally on one of its VLAN sub-interfaces. */
 export interface PrimaryIpRef {
@@ -22,6 +19,8 @@ export interface PrimaryIpRef {
 export interface Device {
   id: string;
   name: string;
+  /** Explicit device classification, set in the device editor; defaults to "other" */
+  type: DeviceType;
   notes: string;
   /** The device's primary IP for subnet grouping, resolved from its connection port (or VLAN SVI) */
   primaryIp?: PrimaryIpRef;
@@ -99,22 +98,20 @@ export const TYPE_META: Record<DeviceType, { label: string; color: string }> = {
   router: { label: "Router", color: "#38BDF8" },
   firewall: { label: "Firewall", color: "#FB7185" },
   switch: { label: "Switch", color: "#2DD4BF" },
-  ap: { label: "Access point", color: "#FBBF24" },
   server: { label: "Server", color: "#A78BFA" },
-  kvm: { label: "KVM", color: "#06B6D4" },
-  power: { label: "Power", color: "#F97316" },
-  patch: { label: "Patch panel", color: "#94A3B8" },
-  accessory: { label: "Accessory", color: "#64748B" },
+  patch: { label: "Patch panel", color: "#FFFFFF" },
+  other: { label: "Others", color: "#64748B" },
 };
 
 export const TYPE_ORDER: DeviceType[] = [
-  "router",
   "firewall",
+  "router",
   "switch",
-  "ap",
   "server",
-  "kvm",
-  "power",
   "patch",
-  "accessory",
+  "other",
 ];
+
+export function isDeviceType(v: unknown): v is DeviceType {
+  return typeof v === "string" && (TYPE_ORDER as string[]).includes(v);
+}

@@ -57,6 +57,7 @@ export default function DatacenterPage() {
     racks: racks.map((r) => ({ id: r.id, name: r.name, ...(r.number ? { number: r.number } : {}), units: r.units })),
     devices: devices.map((d) => ({
       name: d.name,
+      type: d.type,
       ...(d.primaryIp ? { primaryIp: d.primaryIp } : {}),
       ...(d.notes ? { notes: d.notes } : {}),
       ...(d.model ? { model: d.model } : {}),

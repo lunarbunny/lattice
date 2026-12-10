@@ -63,16 +63,6 @@ export const IconSwitch = (p: IconProps) => (
   </Base>
 );
 
-export const IconAP = (p: IconProps) => (
-  <Base {...p}>
-    <path d="M4.6 11.4a11 11 0 0 1 14.8 0" />
-    <path d="M7.4 14.4a7 7 0 0 1 9.2 0" />
-    <path d="M10.2 17.2a3 3 0 0 1 3.6 0" />
-    <circle cx="12" cy="19.6" r="0.9" fill="currentColor" stroke="none" />
-    <path d="M12 7.6V4.4" />
-  </Base>
-);
-
 export const IconServer = (p: IconProps) => (
   <Base {...p}>
     <rect x="4" y="3.8" width="16" height="7" rx="1.4" />
@@ -97,21 +87,7 @@ export const IconPatch = (p: IconProps) => (
   </Base>
 );
 
-export const IconPower = (p: IconProps) => (
-  <Base {...p}>
-    <path d="M13 2.5 7.5 13h4L10 21.5l6.5-11h-4L13 2.5z" />
-  </Base>
-);
-
-export const IconKvm = (p: IconProps) => (
-  <Base {...p}>
-    <rect x="3" y="4" width="18" height="11" rx="1.5" />
-    <path d="M7 18h10M9 15v3M15 15v3" />
-    <circle cx="12" cy="9.5" r="1" fill="currentColor" stroke="none" />
-  </Base>
-);
-
-export const IconAccessory = (p: IconProps) => (
+export const IconOther = (p: IconProps) => (
   <Base {...p}>
     <rect x="3" y="4" width="18" height="16" rx="1.5" />
     <path d="M3 9h18M3 14h18M8 4v16M16 4v16" />
@@ -148,18 +124,12 @@ export function TypeIcon({
       return <IconFirewall {...props} />;
     case "switch":
       return <IconSwitch {...props} />;
-    case "ap":
-      return <IconAP {...props} />;
     case "server":
       return <IconServer {...props} />;
     case "patch":
       return <IconPatch {...props} />;
-    case "kvm":
-      return <IconKvm {...props} />;
-    case "power":
-      return <IconPower {...props} />;
-    case "accessory":
-      return <IconAccessory {...props} />;
+    case "other":
+      return <IconOther {...props} />;
     case "subnet":
       return <IconSubnet {...props} />;
     default:

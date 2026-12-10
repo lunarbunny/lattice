@@ -1,7 +1,6 @@
 import { useMemo, useCallback, useRef, type ReactNode } from "react";
 import type { Device } from "../../lib/types";
 import { TYPE_META } from "../../lib/types";
-import { inferType } from "../../lib/layout/topology";
 import { parseCidr } from "../../lib/cidr";
 import { Colour } from "../../lib/colours";
 import { resolveRack } from "../../lib/importer";
@@ -60,8 +59,7 @@ export default function DeviceDrawer({ device, onClose, onConnectionHover, hideG
   const primaryIpExplicit = isPrimaryExplicit(device, connections);
   const primaryConnIds = useMemo(() => getPrimaryConnectionIds(device, connections), [device, connections]);
   const cidr = parseCidr(primaryIp);
-  const inferred = inferType(device.name, device.model);
-  const meta = TYPE_META[inferred];
+  const meta = TYPE_META[device.type];
   const rack = resolveRack(device, racks);
   const hasPlacement = !!(device.rackId || device.mountIndex != null || rack);
 
@@ -108,7 +106,7 @@ export default function DeviceDrawer({ device, onClose, onConnectionHover, hideG
 
     const candidates = subnetDevices
       .filter((d) => {
-        const t = inferType(d.name, d.model);
+        const t = d.type;
         return t === "router" || t === "firewall";
       })
       .sort((a, b) => (parseCidr(getPrimaryIp(a, connections))?.hostId ?? 999) - (parseCidr(getPrimaryIp(b, connections))?.hostId ?? 999));
@@ -159,7 +157,7 @@ export default function DeviceDrawer({ device, onClose, onConnectionHover, hideG
             border: `1px solid ${meta.color}40`,
           }}
         >
-          <TypeIcon type={inferred} className="h-5.5 w-5.5" size={22} />
+          <TypeIcon type={device.type} className="h-5.5 w-5.5" size={22} />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-display text-lg font-bold leading-tight text-txt">

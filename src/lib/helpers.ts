@@ -3,7 +3,7 @@
 import type { ImportSummary } from "./importer";
 import type { Connection, Device, DeviceType, PrimaryIpRef, Rack, VlanSubConnection } from "./types";
 
-export const NON_NETWORKED_TYPES: Set<DeviceType> = new Set(["power", "accessory", "patch"]);
+export const NON_NETWORKED_TYPES: Set<DeviceType> = new Set(["patch"]);
 
 export type DeviceLinkState = "connected" | "unlinked" | "none";
 
@@ -11,7 +11,7 @@ export type DeviceLinkState = "connected" | "unlinked" | "none";
  * Link state for the status dot in rack/network views.
  * - "connected" — device participates in at least one connection
  * - "unlinked" — network-capable but no connections
- * - "none" — non-networked types (power, accessory, patch)
+ * - "none" — non-networked types (patch)
  */
 export function getDeviceLinkState(device: Device, connections: Connection[], type: DeviceType): DeviceLinkState {
   if (NON_NETWORKED_TYPES.has(type)) return "none";
@@ -24,7 +24,7 @@ export function getDeviceLinkState(device: Device, connections: Connection[], ty
 
 /**
  * Build a sublabel for a device in network/rack views.
- * - Non-networked types (power, accessory, patch) → ""
+ * - Non-networked types (patch) → ""
  * - Network-capable with a primary IP → the IP
  * - Network-capable with connections but no IP → ""
  * - Network-capable without connections → "no link"

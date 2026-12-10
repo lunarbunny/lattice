@@ -33,6 +33,7 @@ Represents a network device (router, switch, server, etc.) in the inventory.
 |----------|------|----------|-------------|
 | `id` | `string` | Yes | Unique identifier (UUID) |
 | `name` | `string` | Yes | Device name (e.g., "core-switch-01") |
+| `type` | `DeviceType` | Yes | Explicit device classification, chosen from a dropdown in the device editor (Router, Firewall, Switch, Server, Patch panel, Others). Defaults to `"other"` when unset on import or in legacy stored data — there is no name/model keyword inference |
 | `primaryIp` | `PrimaryIpRef` | No | The device's primary IP for subnet grouping: `{ port, vlanId? }` referencing a local port (and optionally a VLAN SVI on it). Resolved to the device-side IP of the matching connection; falls back to a heuristic when the ref dangles |
 | `notes` | `string` | Yes | User notes or description |
 | `model` | `string` | No | Manufacturer model (e.g., "Oring RGS-P9000") |
@@ -123,12 +124,9 @@ type DeviceType =
   | "router"
   | "firewall"
   | "switch"
-  | "ap"
   | "server"
-  | "kvm"
-  | "power"
   | "patch"
-  | "accessory";
+  | "other";
 ```
 
 ### CableMedium
@@ -379,12 +377,9 @@ const TYPE_META: Record<DeviceType, { label: string; color: string }> = {
   router: { label: "Router", color: "#38BDF8" },
   firewall: { label: "Firewall", color: "#FB7185" },
   switch: { label: "Switch", color: "#2DD4BF" },
-  ap: { label: "Access point", color: "#FBBF24" },
   server: { label: "Server", color: "#A78BFA" },
-  kvm: { label: "KVM", color: "#06B6D4" },
-  power: { label: "Power", color: "#F97316" },
-  patch: { label: "Patch panel", color: "#94A3B8" },
-  accessory: { label: "Accessory", color: "#64748B" },
+  patch: { label: "Patch panel", color: "#FFFFFF" },
+  other: { label: "Others", color: "#64748B" },
 };
 ```
 
@@ -394,7 +389,6 @@ Defines the canonical ordering of device types (used for sorting and display):
 
 ```typescript
 const TYPE_ORDER: DeviceType[] = [
-  "router", "firewall", "switch", "ap", "server",
-  "kvm", "power", "patch", "accessory"
+  "firewall", "router", "switch", "server", "patch", "other"
 ];
 ```

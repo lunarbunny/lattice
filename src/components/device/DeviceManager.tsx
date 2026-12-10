@@ -1,10 +1,9 @@
 import { useState, useMemo, useEffect } from "react";
 import { useDatastore } from "../../store";
 import { useToast } from "../Toast";
-import { inferType } from "../../lib/layout/topology";
 import { findNextRackSlot, nextAvailableDeviceName } from "../../lib/helpers";
 import { resolveRack } from "../../lib/importer";
-import type { Device } from "../../lib/types";
+import type { Device, DeviceType } from "../../lib/types";
 import { TYPE_META } from "../../lib/types";
 import { Colour } from "../../lib/colours";
 import { navigate } from "../../lib/router";
@@ -14,6 +13,7 @@ import ContextMenu from "../ContextMenu";
 import DeviceEditModal from "../device/DeviceEditModal";
 import HoverInfo from "../HoverInfo";
 import MutableList from "../fields/MutableList";
+import TypePicker from "../fields/TypePicker";
 import {
   IconTrash,
   IconChevronDown,
@@ -32,6 +32,7 @@ const PAGE_SIZE = 10;
 interface DeviceFormState {
   key: string;
   name: string;
+  type: DeviceType;
   model: string;
   notes: string;
   rackId: string;
@@ -46,7 +47,7 @@ function nextEntryKey() {
   return `dev-${++entryCounter}`;
 }
 
-const emptyForm: DeviceFormState = { key: nextEntryKey(), name: "", model: "", notes: "", rackId: "", mountIndex: undefined, size: 1, showNotes: false, customModel: false };
+const emptyForm: DeviceFormState = { key: nextEntryKey(), name: "", type: "other", model: "", notes: "", rackId: "", mountIndex: undefined, size: 1, showNotes: false, customModel: false };
 
 interface DeviceManagerProps {
   selectedId: string | null;
@@ -174,6 +175,7 @@ export default function DeviceManager({ selectedId, onSelectDevice }: DeviceMana
         ? entry.mountIndex : undefined;
       const newDevice = addDevice({
         name: entry.name.trim(),
+        type: entry.type,
         model: entry.model.trim() || undefined,
         notes: entry.showNotes ? entry.notes : "",
         rackId,
@@ -297,6 +299,10 @@ export default function DeviceManager({ selectedId, onSelectDevice }: DeviceMana
                   <option value="__custom__">Custom…</option>
                 </select>
               )}
+            </div>
+            <div className="sm:col-span-2">
+              <label className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-faint">type</label>
+              <TypePicker value={form.type} onChange={(type) => setForm((f) => ({ ...f, type }))} />
             </div>
           </div>
 
@@ -641,7 +647,7 @@ export default function DeviceManager({ selectedId, onSelectDevice }: DeviceMana
             </div>
 
             {paginatedDevices.map((d) => {
-              const t = inferType(d.name, d.model);
+              const t = d.type;
               const meta = TYPE_META[t];
               const isSel = selectedId === d.id;
               const isAutoSlot = !!d.rackId && d.mountIndex == null;

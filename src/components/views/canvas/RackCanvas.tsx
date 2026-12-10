@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, memo } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { Connection, Device, DeviceType } from "../../../lib/types";
 import { TYPE_META } from "../../../lib/types";
-import { inferType } from "../../../lib/layout/topology";
 import type { RackLayout } from "../../../lib/layout/rack";
 import { RACK_HEAD, RACK_FOOT, U_H, SLOT_PAD, CABLE_HW, CABLE_HH } from "../../../lib/layout/rack";
 import type { PositionedRack, MountedDevice } from "../../../lib/layout/rack";
@@ -98,7 +97,7 @@ const RackColumn = memo(function RackColumn({
 
   const renderSlot = (s: MountedDevice, _idx: number) => {
     const d = s.device;
-    const t = inferType(d.name, d.model);
+    const t = d.type;
     const sublabel = rackSublabel(d, connections, t, rackLabelMode);
     const linkState = getDeviceLinkState(d, connections, t);
     const slotY = rackUOrder === "bottom"
@@ -247,7 +246,7 @@ const RackColumn = memo(function RackColumn({
       {/* Hover tooltip for devices in this rack */}
       {hoveredSlotDevice && (() => {
         const d = hoveredSlotDevice.device;
-        const t = inferType(d.name, d.model);
+        const t = d.type;
         return (
           <DeviceHoverCard
             device={d}
@@ -380,7 +379,7 @@ export default function RackCanvas({ devices, connections, selectedId, onSelect,
   );
 
   const hoverType = hoverUnracked
-    ? inferType(hoverUnracked.device.name, hoverUnracked.device.model)
+    ? hoverUnracked.device.type
     : null;
   const showTooltip = !!hoverUnracked && !panRef.current && !dragVisuals;
 
@@ -396,7 +395,7 @@ export default function RackCanvas({ devices, connections, selectedId, onSelect,
 
   const renderUnrackedDevice = (u: UnrackedEntry, idx: number) => {
     const d = u.device;
-    const t = inferType(d.name, d.model);
+    const t = d.type;
     const sublabel = rackSublabel(d, connections, t, rackLabelMode);
     const linkState = getDeviceLinkState(d, connections, t);
     const isSel = selectedId === d.id;
@@ -841,7 +840,7 @@ export default function RackCanvas({ devices, connections, selectedId, onSelect,
           const dev = devices.find(d => d.id === dragVisuals.deviceId);
           if (!dev) return null;
           const ghostLabel = dev.name;
-          const t = inferType(dev.name, dev.model);
+          const t = dev.type;
           const col = TYPE_META[t].color;
           const ghostW = 182;
           const ghostH = dev.size * U_H - 6;

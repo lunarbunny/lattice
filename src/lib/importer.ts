@@ -1,6 +1,7 @@
 // JSON import parsing — resolves rack references, expands port templates, and produces devices, racks, and connections.
 
 import type { Connection, Device, PortTemplate, Rack, VlanSubConnection } from "./types";
+import { isDeviceType } from "./types";
 import { parseCidr } from "./cidr";
 
 export interface ImportSummary {
@@ -347,6 +348,13 @@ export function parseImportPayload(
       );
     }
 
+    // type: explicit classification; unset or invalid falls back to "other"
+    let type: Device["type"] = "other";
+    if (obj.type != null && obj.type !== "") {
+      if (isDeviceType(obj.type)) type = obj.type;
+      else warnings.push(`"${name}": type must be one of router, firewall, switch, server, patch, other — defaulting to other`);
+    }
+
     // model: secondary metadata, treated like notes
     let model: string | undefined;
     if (typeof obj.model === "string") {
@@ -403,6 +411,7 @@ export function parseImportPayload(
     added.push({
       id: makeId(),
       name,
+      type,
       primaryIp,
       notes:
         typeof obj.notes === "string"

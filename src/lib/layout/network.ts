@@ -3,7 +3,6 @@
 import type { Connection, Device, DeviceType, Rack } from "../types";
 import type { CidrInfo } from "../cidr";
 import { parseCidr } from "../cidr";
-import { inferType } from "./topology";
 import { NON_NETWORKED_TYPES, getDeviceIps } from "../helpers";
 import { resolveRack } from "../importer";
 
@@ -110,10 +109,7 @@ export function buildNetworkLayout(
     const explicit = members.filter((d) => d.isGateway).sort((a, b) => hostIdInSubnet(a, subnetKey) - hostIdInSubnet(b, subnetKey));
     if (explicit.length > 0) return { gateway: explicit[0], explicit: true };
     const routers = members
-      .filter((d) => {
-        const t = inferType(d.name, d.model);
-        return t === "router" || t === "firewall";
-      })
+      .filter((d) => d.type === "router" || d.type === "firewall")
       .sort((a, b) => hostIdInSubnet(a, subnetKey) - hostIdInSubnet(b, subnetKey));
     if (routers.length > 0) return { gateway: routers[0], explicit: false };
     return { gateway: null, explicit: false };
@@ -235,7 +231,7 @@ export function buildNetworkLayout(
   for (const d of devices) {
     const subnets = deviceSubnets.get(d.id);
     if (subnets && subnets.size > 0) continue;
-    if (NON_NETWORKED_TYPES.has(inferType(d.name, d.model))) continue;
+    if (NON_NETWORKED_TYPES.has(d.type)) continue;
     if (!linkedNames.has(d.name.toLowerCase())) continue;
     issues.push({
       id: `noip-${d.id}`,
@@ -288,7 +284,7 @@ export function buildNetworkLayout(
       rows.push({
         kind: "device",
         device: d,
-        type: inferType(d.name, d.model),
+        type: d.type,
         hostId: infoInSubnet?.hostId ?? null,
         ip: infoInSubnet?.ip ?? null,
         location: locationOf(d),

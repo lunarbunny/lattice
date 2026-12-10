@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { Connection, Device, PortTemplate, Rack, VlanSubConnection } from "./lib/types";
+import { isDeviceType } from "./lib/types";
 import { parseImportPayload } from "./lib/importer";
 import type { ImportSummary } from "./lib/importer";
 import { getSample } from "./lib/sample";
@@ -83,6 +84,7 @@ function migrateDevice(d: Record<string, unknown>): Device | null {
   return {
     id: d.id,
     name: d.name,
+    type: isDeviceType(d.type) ? d.type : "other",
     primaryIp,
     notes: typeof d.notes === "string" ? d.notes : "",
     model: typeof d.model === "string" && d.model.trim() ? d.model.trim() : undefined,

@@ -49,47 +49,13 @@ export interface BuildOptions {
   leafSpacing?: number;
 }
 
-const RULES: Array<{ type: DeviceType; re: RegExp }> = [
-  { type: "kvm", re: /\bkvm\b|ipmi|\bilo\b|\bidrac\b|console server/i },
-  { type: "power", re: /(\bpdu\b|ups|power.?distrib|\brpp\b|rack.?power)/i },
-  { type: "accessory", re: /(blank.?panel|fan.?tray|cable.?manage|brush.?panel|\bblank\b)/i },
-  { type: "patch", re: /(patch.?panel|keystone|panduit|leviton|\bpp|patch bay)/i },
-  { type: "firewall", re: /(firewall|\bfw\b|pfsense|forti|palo alto|opnsense|sophos|usg)/i },
-  {
-    type: "router",
-    re: /(router|gateway|\bgw\b|\bedge\b|\budm\b|\ber-|vyos?|routeros|mikrotik|ccr\d)/i,
-  },
-  {
-    type: "switch",
-    re: /(switch|\busw\b|\bsw[- ]?\d|\bcore sw\b|catalyst|aruba|\borgs\b|\bigs\b|c9\d{3})/i,
-  },
-  { type: "ap", re: /(access.?point|\buap\b|\bap[- ]?\d|wifi|wlan|\bssid\b)/i },
-  {
-    type: "server",
-    re: /(server|\bsrv\b|\bnas\b|\bsan\b|storage|\bpve\b|proxmox|vmware|\besxi\b|\bvcsa\b|hyper-?v|hypervisor|\bhost\b|proliant|poweredge|supermicro|thinksystem|\bucs\b|\bdl\d{3}\b|\br\d{3,4}xd?\b|\bgen ?\d\b|docker|k8s|\bnode-?\d\b|nvr|synology|truenas|homeassistant|netapp|isilon|nimble)/i,
-  },
-];
-
-/**
- * Heuristically classify a device from its name and, when available, its
- * model string — so "VMWare Host" / "HPE ProLiant Gen 8" lands on servers.
- */
-export function inferType(name: string, model?: string): DeviceType {
-  const text = model ? `${name} ${model}` : name;
-  for (const r of RULES) if (r.re.test(text)) return r.type;
-  return "server";
-}
-
 const CHILD_RANK: Record<DeviceType, number> = {
   switch: 0,
-  ap: 1,
-  server: 2,
-  kvm: 3,
-  power: 4,
-  patch: 5,
-  accessory: 6,
-  firewall: 5,
-  router: 5,
+  server: 1,
+  other: 2,
+  patch: 3,
+  firewall: 3,
+  router: 3,
 };
 
 /**
@@ -122,7 +88,7 @@ export function buildTopologyLayout(devices: Device[], connections: Connection[]
     const makeChildNode = (m: Member, depth: number): TopologyNode => ({
       id: m.device.id,
       kind: "device",
-      type: inferType(m.device.name, m.device.model),
+      type: m.device.type,
       label: m.device.name,
       sublabel: getPrimaryIp(m.device, connections) ?? "",
       device: m.device,
@@ -136,8 +102,7 @@ export function buildTopologyLayout(devices: Device[], connections: Connection[]
     const sortChildren = (list: Member[]): Member[] =>
       [...list].sort(
         (a, b) =>
-          CHILD_RANK[inferType(a.device.name, a.device.model)] -
-            CHILD_RANK[inferType(b.device.name, b.device.model)] ||
+          CHILD_RANK[a.device.type] - CHILD_RANK[b.device.type] ||
           a.hostId - b.hostId
       );
 
@@ -152,7 +117,7 @@ export function buildTopologyLayout(devices: Device[], connections: Connection[]
         const gwNode: TopologyNode = {
           id: gw.device.id,
           kind: "device",
-          type: inferType(gw.device.name, gw.device.model),
+          type: gw.device.type,
           label: gw.device.name,
           sublabel: getPrimaryIp(gw.device, connections) ?? "",
           device: gw.device,
@@ -175,10 +140,7 @@ export function buildTopologyLayout(devices: Device[], connections: Connection[]
     } else {
       // No explicit gateway — try routers/firewalls only
       const routers = sortChildren(
-        members.filter((m) => {
-          const t = inferType(m.device.name, m.device.model);
-          return t === "router" || t === "firewall";
-        })
+        members.filter((m) => m.device.type === "router" || m.device.type === "firewall")
       );
 
       if (routers.length > 0) {
@@ -187,7 +149,7 @@ export function buildTopologyLayout(devices: Device[], connections: Connection[]
         const headNode: TopologyNode = {
           id: head.device.id,
           kind: "device",
-          type: inferType(head.device.name, head.device.model),
+          type: head.device.type,
           label: head.device.name,
           sublabel: getPrimaryIp(head.device, connections) ?? "",
           device: head.device,

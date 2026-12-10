@@ -1,14 +1,16 @@
 import { useState, useMemo, useEffect } from "react";
 import { useDatastore } from "../../store";
 import { useToast } from "../Toast";
-import type { Device } from "../../lib/types";
+import type { Device, DeviceType } from "../../lib/types";
 import { findNextRackSlot, nextAvailableDeviceName } from "../../lib/helpers";
 import MutableList from "../fields/MutableList";
+import TypePicker from "../fields/TypePicker";
 import { IconX, IconChevronDown, IconPlus } from "../Icons";
 
 interface DeviceFormState {
   key: string;
   name: string;
+  type: DeviceType;
   model: string;
   notes: string;
   rackId: string;
@@ -24,7 +26,7 @@ function nextEntryKey() {
   return `dev-${++entryCounter}`;
 }
 
-const emptyForm: DeviceFormState = { key: nextEntryKey(), name: "", model: "", notes: "", rackId: "", mountIndex: undefined, size: 1, showNotes: false, customModel: false };
+const emptyForm: DeviceFormState = { key: nextEntryKey(), name: "", type: "other", model: "", notes: "", rackId: "", mountIndex: undefined, size: 1, showNotes: false, customModel: false };
 
 interface Props {
   device?: Device;
@@ -59,6 +61,7 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
   const [form, setForm] = useState<DeviceFormState>({
     key: "edit",
     name: device?.name ?? "",
+    type: device?.type ?? "other",
     model: device?.model ?? "",
     notes: device?.notes ?? "",
     rackId: device?.rackId ?? defaultRackId ?? "",
@@ -74,6 +77,7 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
     const entry = { ...emptyForm, key: nextEntryKey() };
     if (cloneFrom) {
       entry.name = nextAvailableDeviceName(cloneFrom.name, takenNames);
+      entry.type = cloneFrom.type;
       entry.model = cloneFrom.model ?? "";
       entry.notes = cloneFrom.notes;
       entry.size = cloneFrom.size;
@@ -113,6 +117,7 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
 
       updateDevice(device.id, {
         name,
+        type: form.type,
         model,
         notes,
         rackId,
@@ -137,6 +142,7 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
         ? entry.mountIndex : undefined;
       const newDevice = addDevice({
         name: entry.name.trim(),
+        type: entry.type,
         model: entry.model.trim() || undefined,
         notes: entry.showNotes ? entry.notes : "",
         rackId,
@@ -331,6 +337,10 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
               </select>
             )}
           </div>
+          <div className="sm:col-span-2">
+            <label className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-faint">type</label>
+            <TypePicker value={entry.type} onChange={(type) => setEntry((f) => ({ ...f, type }))} />
+          </div>
         </div>
 
         {effectiveRackId && (
@@ -498,6 +508,10 @@ export default function DeviceEditModal({ device, defaultRackId, defaultMountInd
                       <option value="__custom__">Custom…</option>
                     </select>
                   )}
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-faint">type</label>
+                  <TypePicker value={form.type} onChange={(type) => setForm((f) => ({ ...f, type }))} />
                 </div>
               </div>
 

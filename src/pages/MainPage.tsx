@@ -8,7 +8,6 @@ import { buildRackLayout } from "../lib/layout/rack";
 import DeviceDrawer from "../components/device/DeviceDrawer";
 import { getPrimaryIp, notifyImport, findNextRackSlot, nextAvailableDeviceName } from "../lib/helpers";
 import { navigate } from "../lib/router";
-import { inferType } from "../lib/layout/topology";
 import { resolveRack } from "../lib/importer";
 import { parseCidr } from "../lib/cidr";
 import type { Device } from "../lib/types";
@@ -164,7 +163,7 @@ export default function MainPage({ focusId }: { focusId: string | null }) {
   const stats = useMemo(() => {
     const subnets = new Set(devices.map((d) => parseCidr(getPrimaryIp(d, connections))?.key ?? "?"));
     const sources = new Set(devices.map((d) => d.source));
-    const types = new Set(devices.map((d) => inferType(d.name, d.model)));
+    const types = new Set(devices.map((d) => d.type));
     const rackKeys = new Set<string>(racks.map((r) => r.id));
     const groupNames = new Set<string>(racks.map((r) => r.name));
     for (const d of devices) {
@@ -273,7 +272,7 @@ export default function MainPage({ focusId }: { focusId: string | null }) {
                   ...devices.map((dev) => dev.name),
                   ...connections.flatMap((c) => [c.srcDevice, c.dstDevice]),
                 ];
-                addDevice({ name: nextAvailableDeviceName(d.name, takenNames), notes: d.notes, model: d.model, rackId: d.rackId, mountIndex: targetU, size: d.size, isGateway: d.isGateway });
+                addDevice({ name: nextAvailableDeviceName(d.name, takenNames), type: d.type, notes: d.notes, model: d.model, rackId: d.rackId, mountIndex: targetU, size: d.size, isGateway: d.isGateway });
               }}
               onMoveDevice={(deviceId, rackId, mountIndex) => updateDevice(deviceId, { rackId, mountIndex })}
               onDeleteDevice={(d) => setDeleteDevice(d)}
