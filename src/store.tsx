@@ -4,7 +4,35 @@ import type { Connection, Device, PortTemplate, Rack, VlanSubConnection } from "
 import { parseImportPayload } from "./lib/importer";
 import type { ImportSummary } from "./lib/importer";
 import { getSample } from "./lib/sample";
+import { migratePrimaryFlags, type FlaggedConnection } from "./lib/helpers";
 import { KEY_DEVICES, KEY_RACKS, KEY_CONNECTIONS, KEY_PORT_TEMPLATES } from "./lib/storage";
+
+const LEGACY_KEY_DEVICES = "lattice.devices.v4";
+const LEGACY_KEY_CONNECTIONS = "lattice.connections.v3";
+
+/** One-time migration: primary flags on connections/VLANs become Device.primaryIp refs. */
+function migrateLegacyPrimaryStorage(): void {
+  try {
+    if (localStorage.getItem(KEY_DEVICES) !== null) return;
+    const rawDevices = localStorage.getItem(LEGACY_KEY_DEVICES);
+    if (rawDevices === null) return;
+    const parsedDevices = JSON.parse(rawDevices) as unknown;
+    if (!Array.isArray(parsedDevices)) return;
+    const devices = (parsedDevices as Record<string, unknown>[])
+      .map(migrateDevice)
+      .filter((d): d is Device => d !== null);
+
+    let connections: FlaggedConnection[] = [];
+    const rawConns = localStorage.getItem(LEGACY_KEY_CONNECTIONS);
+    if (rawConns !== null) {
+      const parsedConns = JSON.parse(rawConns) as unknown;
+      if (Array.isArray(parsedConns)) connections = parsedConns as FlaggedConnection[];
+    }
+    migratePrimaryFlags(devices, connections);
+    localStorage.setItem(KEY_DEVICES, JSON.stringify(devices));
+    localStorage.setItem(KEY_CONNECTIONS, JSON.stringify(connections));
+  } catch { /* fall through to normal reads */ }
+}
 
 function uid(): string {
   return crypto.randomUUID();
@@ -37,9 +65,25 @@ function migrateDevice(d: Record<string, unknown>): Device | null {
 
   const mountNum = Number(d.mountIndex);
 
+  let primaryIp: Device["primaryIp"];
+  if (typeof d.primaryIp === "object" && d.primaryIp !== null && !Array.isArray(d.primaryIp)) {
+    const p = d.primaryIp as Record<string, unknown>;
+    if (typeof p.port === "string" && p.port.trim()) {
+      const vlanNum = Number(p.vlanId);
+      primaryIp = {
+        port: p.port.trim(),
+        vlanId:
+          p.vlanId != null && Number.isInteger(vlanNum) && vlanNum >= 1 && vlanNum <= 4094
+            ? vlanNum
+            : undefined,
+      };
+    }
+  }
+
   return {
     id: d.id,
     name: d.name,
+    primaryIp,
     notes: typeof d.notes === "string" ? d.notes : "",
     model: typeof d.model === "string" && d.model.trim() ? d.model.trim() : undefined,
     rackId: typeof d.rackId === "string" && d.rackId.trim() ? d.rackId.trim() : undefined,
@@ -123,8 +167,6 @@ function readConnections(): Connection[] {
           medium: c.medium === "fibre" ? "fibre" as const : "ethernet" as const,
           srcIp: typeof c.srcIp === "string" && c.srcIp.trim() ? c.srcIp.trim() : undefined,
           dstIp: typeof c.dstIp === "string" && c.dstIp.trim() ? c.dstIp.trim() : undefined,
-          srcIsPrimary: c.srcIsPrimary === true ? true : undefined,
-          dstIsPrimary: c.dstIsPrimary === true ? true : undefined,
           vlans,
           bundleId,
           bundleProtocol,
@@ -203,7 +245,10 @@ export function useDatastore(): DatastoreCtx {
 }
 
 export function DatastoreProvider({ children }: { children: ReactNode }) {
-  const [devices, setDevices] = useState<Device[]>(readDevices);
+  const [devices, setDevices] = useState<Device[]>(() => {
+    migrateLegacyPrimaryStorage();
+    return readDevices();
+  });
   const [racks, setRacks] = useState<Rack[]>(readRacks);
   const [connections, setConnections] = useState<Connection[]>(readConnections);
   const [portTemplates, setPortTemplates] = useState<PortTemplate[]>(readPortTemplates);

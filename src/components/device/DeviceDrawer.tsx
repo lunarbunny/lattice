@@ -5,7 +5,7 @@ import { inferType } from "../../lib/layout/topology";
 import { parseCidr } from "../../lib/cidr";
 import { Colour } from "../../lib/colours";
 import { resolveRack } from "../../lib/importer";
-import { formatDate, getPrimaryIp, getConnectionIp, isPrimaryExplicit } from "../../lib/helpers";
+import { formatDate, getPrimaryIp, getConnectionIp, getPrimaryConnectionIds, isPrimaryExplicit } from "../../lib/helpers";
 import { useDatastore } from "../../store";
 import { getDevicePorts, portOrderComparator } from "../../lib/ports";
 import { TypeIcon, IconX, IconInfo } from "../Icons";
@@ -58,6 +58,7 @@ export default function DeviceDrawer({ device, onClose, onConnectionHover, hideG
   const { racks, connections, devices, portTemplates, updateDevice } = useDatastore();
   const primaryIp = getPrimaryIp(device, connections);
   const primaryIpExplicit = isPrimaryExplicit(device, connections);
+  const primaryConnIds = useMemo(() => getPrimaryConnectionIds(device, connections), [device, connections]);
   const cidr = parseCidr(primaryIp);
   const inferred = inferType(device.name, device.model);
   const meta = TYPE_META[inferred];
@@ -331,6 +332,7 @@ export default function DeviceDrawer({ device, onClose, onConnectionHover, hideG
                               remotePort: isSrc ? c.dstPort : c.srcPort,
                               remoteIp: isSrc ? c.dstIp : c.srcIp,
                               vlans: c.vlans,
+                              localIsSrc: isSrc,
                               bundleId: c.bundleId,
                             };
                           });
@@ -345,6 +347,8 @@ export default function DeviceDrawer({ device, onClose, onConnectionHover, hideG
                               barColor={meta.color}
                               primaryIp={primaryIp}
                               primaryColor={primaryIp && !primaryIpExplicit ? "#FBBF24" : meta.color}
+                              primaryConnIds={primaryConnIds}
+                              primaryVlanId={device.primaryIp?.vlanId}
                             />
                           );
                         })}

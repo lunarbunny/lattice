@@ -58,12 +58,12 @@ npm run typecheck    # TypeScript type checking (no emit)
 
 Core entities persisted to localStorage:
 
-- **Device** — Network device with optional rack placement (`rackId`, `mountIndex`, `size`)
+- **Device** — Network device with optional rack placement (`rackId`, `mountIndex`, `size`) and a primary IP reference (`primaryIp: { port, vlanId? }`)
 - **Rack** — Physical rack declaration with group name, number, and unit count
 - **Connection** — Link between two devices with port, medium (ethernet/fibre), and IP info
 - **PortTemplate** — Named port list devices can reference (`Device.portTemplate`); defined via JSON import or the Datacenter page's template manager, range patterns like `"G1/0/{1-48}"` expanded in `src/lib/ports.ts`
 
-Storage keys are versioned (`lattice.devices.v4`, `lattice.racks.v3`, `lattice.connections.v2`, `lattice.portTemplates.v1`). Migration functions in `store.tsx` normalize persisted data on load.
+Storage keys are versioned (`lattice.devices.v5`, `lattice.racks.v3`, `lattice.connections.v4`, `lattice.portTemplates.v1`). Migration functions in `store.tsx` normalize persisted data on load; the devices v4→v5 / connections v3→v4 migration converts legacy primary flags on connections into device-level `primaryIp` refs.
 
 See `DATA_MODEL.md` for full type reference.
 

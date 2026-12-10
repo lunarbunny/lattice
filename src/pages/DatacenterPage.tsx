@@ -57,6 +57,7 @@ export default function DatacenterPage() {
     racks: racks.map((r) => ({ id: r.id, name: r.name, ...(r.number ? { number: r.number } : {}), units: r.units })),
     devices: devices.map((d) => ({
       name: d.name,
+      ...(d.primaryIp ? { primaryIp: d.primaryIp } : {}),
       ...(d.notes ? { notes: d.notes } : {}),
       ...(d.model ? { model: d.model } : {}),
       ...(d.rackId ? { rackId: d.rackId } : {}),
@@ -72,8 +73,6 @@ export default function DatacenterPage() {
       medium: c.medium,
       ...(c.srcIp ? { srcIp: c.srcIp } : {}),
       ...(c.dstIp ? { dstIp: c.dstIp } : {}),
-      ...(c.srcIsPrimary ? { srcIsPrimary: true } : {}),
-      ...(c.dstIsPrimary ? { dstIsPrimary: true } : {}),
       ...(c.vlans?.length ? { vlans: c.vlans } : {}),
       ...(c.bundleId ? { bundleId: c.bundleId } : {}),
       ...(c.bundleProtocol ? { bundleProtocol: c.bundleProtocol } : {}),

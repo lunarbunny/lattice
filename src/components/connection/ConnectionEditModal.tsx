@@ -2,7 +2,7 @@ import { useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useDatastore } from "../../store";
 import { useToast } from "../Toast";
-import type { CableMedium, Connection, Device, VlanSubConnection } from "../../lib/types";
+import type { CableMedium, Connection, Device, PrimaryIpRef, VlanSubConnection } from "../../lib/types";
 import { IconX, IconPlus, IconFibre, IconEthernet } from "../Icons";
 import { Colour } from "../../lib/colours";
 import SuggestionInput from "../fields/SuggestionInput";
@@ -14,9 +14,22 @@ import HoverInfo from "../HoverInfo";
 interface VlanFormEntry {
   key: string;
   vlanId: string;
-  srcIp: string;
-  dstIp: string;
+  localIp: string;
+  remoteIp: string;
   notes: string;
+}
+
+/** Map local/remote-oriented form VLANs back to the connection's src/dst orientation. */
+function toVlanSubConnections(vlans: VlanFormEntry[], localIsSrc: boolean): VlanSubConnection[] | undefined {
+  const parsed = vlans
+    .filter((v) => v.vlanId.trim())
+    .map((v) => ({
+      vlanId: Number(v.vlanId),
+      srcIp: (localIsSrc ? v.localIp : v.remoteIp).trim() || undefined,
+      dstIp: (localIsSrc ? v.remoteIp : v.localIp).trim() || undefined,
+      notes: v.notes.trim() || undefined,
+    }));
+  return parsed.length > 0 ? parsed : undefined;
 }
 
 let vlanKeyCounter = 0;
@@ -33,7 +46,6 @@ interface ConnFormState {
   medium: CableMedium;
   localIp: string;
   remoteIp: string;
-  localIsPrimary: boolean;
   vlans: VlanFormEntry[];
   bundleId: string;
   bundleProtocol: string;
@@ -53,7 +65,6 @@ const emptyForm: ConnFormState = {
   medium: "ethernet",
   localIp: "",
   remoteIp: "",
-  localIsPrimary: false,
   vlans: [],
   bundleId: "",
   bundleProtocol: "",
@@ -85,12 +96,6 @@ function getLocalIp(conn: Connection, deviceName: string): string {
 
 function getRemoteIp(conn: Connection, deviceName: string): string {
   return conn.srcDevice.toLowerCase() === deviceName.toLowerCase() ? (conn.dstIp ?? "") : (conn.srcIp ?? "");
-}
-
-function getLocalIsPrimary(conn: Connection, deviceName: string): boolean {
-  return conn.srcDevice.toLowerCase() === deviceName.toLowerCase()
-    ? conn.srcIsPrimary === true
-    : conn.dstIsPrimary === true;
 }
 
 function getRemote(conn: Connection, deviceName: string): string {
@@ -209,20 +214,25 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
       medium: conn.medium,
       localIp: getLocalIp(conn, device.name),
       remoteIp: getRemoteIp(conn, device.name),
-      localIsPrimary: getLocalIsPrimary(conn, device.name),
-      vlans: (conn.vlans ?? []).map((v) => ({
-        key: nextVlanKey(),
-        vlanId: String(v.vlanId),
-        srcIp: v.srcIp ?? "",
-        dstIp: v.dstIp ?? "",
-        notes: v.notes ?? "",
-      })),
+      vlans: (conn.vlans ?? []).map((v) => {
+        const isSrc = conn.srcDevice.toLowerCase() === device.name.toLowerCase();
+        return {
+          key: nextVlanKey(),
+          vlanId: String(v.vlanId),
+          localIp: (isSrc ? v.srcIp : v.dstIp) ?? "",
+          remoteIp: (isSrc ? v.dstIp : v.srcIp) ?? "",
+          notes: v.notes ?? "",
+        };
+      }),
       bundleId: conn.bundleId ?? "",
       bundleProtocol: conn.bundleProtocol ?? "",
       selected: false,
     }));
     return existingEntries.length > 0 ? existingEntries : [{ ...emptyForm, key: nextConnKey() }];
   });
+
+  /** Primary IP selection, persisted to Device.primaryIp on save. */
+  const [primarySel, setPrimarySel] = useState<PrimaryIpRef | null>(device.primaryIp ?? null);
 
   /* ---- bulk add state ---- */
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -422,7 +432,6 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
       medium: bulkMedium,
       localIp: row.localIp,
       remoteIp: row.remoteIp,
-      localIsPrimary: false,
       vlans: [],
       bundleId: "",
       bundleProtocol: "",
@@ -437,7 +446,7 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
   const addVlanEntry = (connKey: string) => {
     updateEntry(connKey, (f) => ({
       ...f,
-      vlans: [...f.vlans, { key: nextVlanKey(), vlanId: "", srcIp: "", dstIp: "", notes: "" }],
+      vlans: [...f.vlans, { key: nextVlanKey(), vlanId: "", localIp: "", remoteIp: "", notes: "" }],
     }));
   };
 
@@ -511,49 +520,39 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
     const existingIds = new Set(entries.filter((e) => e.connectionId).map((e) => e.connectionId!));
     const processedIds = new Set<string>();
 
+    const entryConn = (entry: ConnFormState): Connection | undefined =>
+      entry.connectionId ? connections.find((c) => c.id === entry.connectionId) : undefined;
+    const entryIsSrc = (entry: ConnFormState): boolean => {
+      const conn = entryConn(entry);
+      return !conn || conn.srcDevice.toLowerCase() === device.name.toLowerCase();
+    };
+
     // Build a map of bundleId → shared VLAN config for propagation
     const bundleVlanMap = new Map<string, VlanSubConnection[] | undefined>();
     for (const entry of validEntries) {
-      if (entry.bundleId) {
-        if (!bundleVlanMap.has(entry.bundleId)) {
-          const parsedVlans = entry.vlans
-            .filter((v) => v.vlanId.trim())
-            .map((v) => ({
-              vlanId: Number(v.vlanId),
-              srcIp: v.srcIp.trim() || undefined,
-              dstIp: v.dstIp.trim() || undefined,
-            }));
-          bundleVlanMap.set(entry.bundleId, parsedVlans.length > 0 ? parsedVlans : undefined);
-        }
+      if (entry.bundleId && !bundleVlanMap.has(entry.bundleId)) {
+        bundleVlanMap.set(entry.bundleId, toVlanSubConnections(entry.vlans, entryIsSrc(entry)));
       }
     }
 
     for (const entry of validEntries) {
+      const isSrc = entryIsSrc(entry);
+
       // Determine VLAN config: use bundle-shared config if bundled, else own
       let vlans: VlanSubConnection[] | undefined;
-
       if (entry.bundleId && bundleVlanMap.has(entry.bundleId)) {
         vlans = bundleVlanMap.get(entry.bundleId);
       } else {
-        vlans = entry.vlans
-          .filter((v) => v.vlanId.trim())
-          .map((v) => ({
-            vlanId: Number(v.vlanId),
-            srcIp: v.srcIp.trim() || undefined,
-            dstIp: v.dstIp.trim() || undefined,
-            notes: v.notes.trim() || undefined,
-          }));
-        if (vlans.length === 0) vlans = undefined;
+        vlans = toVlanSubConnections(entry.vlans, isSrc);
       }
 
       const bundleId = entry.bundleId || undefined;
       const bundleProtocol = entry.bundleProtocol || undefined;
 
       if (entry.connectionId) {
-        const conn = connections.find((c) => c.id === entry.connectionId);
+        const conn = entryConn(entry);
         if (!conn) continue;
 
-        const isSrc = conn.srcDevice.toLowerCase() === device.name.toLowerCase();
         const updates: Partial<Connection> = {
           medium: entry.medium,
           vlans,
@@ -567,14 +566,12 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
           updates.dstPort = entry.remotePort.trim();
           updates.srcIp = entry.localIp.trim() || undefined;
           updates.dstIp = entry.remoteIp.trim() || undefined;
-          updates.srcIsPrimary = entry.localIsPrimary || undefined;
         } else {
           updates.srcDevice = entry.remoteDevice.trim();
           updates.dstPort = entry.localPort.trim();
           updates.srcPort = entry.remotePort.trim();
           updates.dstIp = entry.localIp.trim() || undefined;
           updates.srcIp = entry.remoteIp.trim() || undefined;
-          updates.dstIsPrimary = entry.localIsPrimary || undefined;
         }
 
         updateConnection(entry.connectionId, updates);
@@ -588,7 +585,6 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
           medium: entry.medium,
           srcIp: entry.localIp.trim() || undefined,
           dstIp: entry.remoteIp.trim() || undefined,
-          srcIsPrimary: entry.localIsPrimary || undefined,
           vlans,
           bundleId,
           bundleProtocol,
@@ -601,6 +597,19 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
         removeConnection(id);
       }
     }
+
+    // Resolve the primary selection against the saved rows; drop it if its port/IP no longer exists.
+    let primaryRef: PrimaryIpRef | undefined;
+    if (primarySel) {
+      const match = validEntries.find((e) =>
+        e.localPort.trim().toLowerCase() === primarySel.port.toLowerCase() &&
+        (primarySel.vlanId == null
+          ? !!e.localIp.trim()
+          : e.vlans.some((v) => Number(v.vlanId) === primarySel.vlanId && !!v.localIp.trim())),
+      );
+      if (match) primaryRef = { port: match.localPort.trim(), vlanId: primarySel.vlanId };
+    }
+    updateDevice(device.id, { primaryIp: primaryRef });
 
     const newCount = validEntries.filter((e) => !e.connectionId).length;
     const updateCount = validEntries.filter((e) => e.connectionId && processedIds.has(e.connectionId)).length;
@@ -680,13 +689,13 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
             />
             <button
               type="button"
-              disabled={!form.localIp.trim()}
-              title={form.localIp.trim() ? "Primary IP for subnet grouping" : "Set a local IP to mark it primary"}
+              disabled={!form.localIp.trim() || !form.localPort.trim()}
+              title={form.localIp.trim() && form.localPort.trim() ? "Primary IP for subnet grouping" : "Set a local port and IP to mark it primary"}
               onClick={() => togglePrimary(form.key)}
               className={`h-8 w-7 shrink-0 rounded-lg border font-mono text-[10px] font-bold transition-colors ${
-                form.localIp.trim() && primaryIps.has(form.localIp.trim().toLowerCase())
+                isPrimarySel(form)
                   ? "border-brand/50 bg-brand/15 text-brand"
-                  : form.localIp.trim()
+                  : form.localIp.trim() && form.localPort.trim()
                     ? "border-line bg-surface text-faint hover:border-brand/30 hover:text-mute"
                     : "cursor-not-allowed border-line/50 bg-surface/40 text-faint/30"
               }`}
@@ -782,17 +791,18 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
 
             {form.vlans.length > 0 && (
               <div className="mt-1.5 space-y-1">
-                <div className="grid grid-cols-[80px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_24px] items-center gap-2">
+                <div className="grid grid-cols-[80px_minmax(0,1fr)_28px_minmax(0,1fr)_minmax(0,1fr)_24px] items-center gap-2">
                   <span className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-faint">
                     vlan
                     <HoverInfo>802.1Q VLAN ID (1–4094) for this tagged sub-interface</HoverInfo>
                   </span>
                   <span className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-faint">
-                    src svi
+                    local svi
                     <HoverInfo>Layer 3 SVI IP on the local device for this VLAN</HoverInfo>
                   </span>
+                  <span />
                   <span className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-faint">
-                    dst svi
+                    remote svi
                     <HoverInfo>Layer 3 SVI IP on the remote device for this VLAN</HoverInfo>
                   </span>
                   <span className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-faint">
@@ -802,7 +812,7 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
                   <span />
                 </div>
                 {form.vlans.map((v) => (
-                  <div key={v.key} className="grid grid-cols-[80px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_24px] items-center gap-2">
+                  <div key={v.key} className="grid grid-cols-[80px_minmax(0,1fr)_28px_minmax(0,1fr)_minmax(0,1fr)_24px] items-center gap-2">
                     <input
                       type="number"
                       min={1}
@@ -813,15 +823,30 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
                       placeholder="1–4094"
                     />
                     <input
-                      className="h-7 rounded-lg border border-line bg-surface px-2 font-mono text-[11.5px] text-txt outline-none transition-colors focus:border-brand/60"
-                      value={v.srcIp}
-                      onChange={(e) => updateVlanEntry(form.key, v.key, (ve) => ({ ...ve, srcIp: e.target.value }))}
+                      className="h-7 w-full min-w-0 rounded-lg border border-line bg-surface px-2 font-mono text-[11.5px] text-txt outline-none transition-colors focus:border-brand/60"
+                      value={v.localIp}
+                      onChange={(e) => updateVlanEntry(form.key, v.key, (ve) => ({ ...ve, localIp: e.target.value }))}
                       placeholder="10.0.0.1/24"
                     />
+                    <button
+                      type="button"
+                      disabled={!v.localIp.trim() || !form.localPort.trim() || !Number.isInteger(Number(v.vlanId)) || Number(v.vlanId) < 1 || Number(v.vlanId) > 4094}
+                      title={v.localIp.trim() ? "Primary IP for subnet grouping" : "Set a local SVI IP to mark it primary"}
+                      onClick={() => togglePrimary(form.key, v.key)}
+                      className={`h-7 w-7 rounded-lg border font-mono text-[10px] font-bold transition-colors ${
+                        isPrimarySel(form, Number(v.vlanId))
+                          ? "border-brand/50 bg-brand/15 text-brand"
+                          : v.localIp.trim()
+                            ? "border-line bg-surface text-faint hover:border-brand/30 hover:text-mute"
+                            : "cursor-not-allowed border-line/50 bg-surface/40 text-faint/30"
+                      }`}
+                    >
+                      P
+                    </button>
                     <input
-                      className="h-7 rounded-lg border border-line bg-surface px-2 font-mono text-[11.5px] text-txt outline-none transition-colors focus:border-brand/60"
-                      value={v.dstIp}
-                      onChange={(e) => updateVlanEntry(form.key, v.key, (ve) => ({ ...ve, dstIp: e.target.value }))}
+                      className="h-7 w-full min-w-0 rounded-lg border border-line bg-surface px-2 font-mono text-[11.5px] text-txt outline-none transition-colors focus:border-brand/60"
+                      value={v.remoteIp}
+                      onChange={(e) => updateVlanEntry(form.key, v.key, (ve) => ({ ...ve, remoteIp: e.target.value }))}
                       placeholder="10.0.0.2/24"
                     />
                     <input
@@ -850,28 +875,29 @@ export default function ConnectionEditModal({ device, onClose, filterRemoteDevic
 
   const labelClass = "font-mono text-[10px] uppercase tracking-[0.18em] text-faint";
 
-  /** IPs that are currently marked primary across all entries. */
-  const primaryIps = useMemo(() => {
-    const ips = new Set<string>();
-    for (const e of entries) {
-      if (e.localIsPrimary && e.localIp.trim()) ips.add(e.localIp.trim().toLowerCase());
-    }
-    return ips;
-  }, [entries]);
+  /** Whether the row (optionally a VLAN on it) carries the primary selection, including bundle siblings (which may span different peers). */
+  const isPrimarySel = (form: ConnFormState, vlanId?: number): boolean => {
+    if (!primarySel || primarySel.vlanId !== vlanId) return false;
+    if (primarySel.port.toLowerCase() === form.localPort.trim().toLowerCase()) return true;
+    if (!form.bundleId) return false;
+    const sel = entries.find((e) => e.localPort.trim().toLowerCase() === primarySel.port.toLowerCase());
+    return !!sel && sel.bundleId === form.bundleId;
+  };
 
-  const togglePrimary = (key: string) => {
-    const target = entries.find((e) => e.key === key);
-    if (!target?.localIp.trim()) return;
-    const targetIp = target.localIp.trim().toLowerCase();
-    const wasPrimary = primaryIps.has(targetIp);
-    setEntries((prev) =>
-      prev.map((e) => {
-        if (wasPrimary) {
-          return e.localIp.trim().toLowerCase() === targetIp ? { ...e, localIsPrimary: false } : e;
-        } else {
-          return { ...e, localIsPrimary: e.localIp.trim().toLowerCase() === targetIp };
-        }
-      }),
+  const togglePrimary = (key: string, vlanKey?: string) => {
+    const entry = entries.find((e) => e.key === key);
+    if (!entry) return;
+    const port = entry.localPort.trim();
+    const vlan = vlanKey ? entry.vlans.find((v) => v.key === vlanKey) : undefined;
+    const ip = vlan ? vlan.localIp : entry.localIp;
+    if (!port || !ip.trim()) return;
+    const vlanNum = vlan ? Number(vlan.vlanId) : NaN;
+    const next: PrimaryIpRef = {
+      port,
+      vlanId: Number.isInteger(vlanNum) && vlanNum >= 1 && vlanNum <= 4094 ? vlanNum : undefined,
+    };
+    setPrimarySel((prev) =>
+      prev && prev.port.toLowerCase() === port.toLowerCase() && prev.vlanId === next.vlanId ? null : next,
     );
   };
 

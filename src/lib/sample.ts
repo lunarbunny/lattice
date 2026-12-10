@@ -3,10 +3,12 @@
 /* ---- types ---- */
 
 import type { CableMedium, Connection, Device, PortTemplate, Rack } from "./types";
+import { migratePrimaryFlags, type LegacyPrimaryFlags } from "./helpers";
 
 export type SampleDevice = Omit<Device, "id" | "source" | "importedAt" | "isGateway">;
 export type SampleRack = Omit<Rack, "number"> & { number: string };
-export type SampleConnection = Omit<Connection, "id" | "medium"> & { medium?: CableMedium };
+/** Scenario literals may still use legacy primary flags; they are converted to Device.primaryIp refs on load. */
+export type SampleConnection = Omit<Connection, "id" | "medium"> & LegacyPrimaryFlags & { medium?: CableMedium };
 
 export interface SampleFile {
   racks: SampleRack[];
@@ -644,6 +646,7 @@ const _samples: SampleDef[] = [
 ];
 
 for (const s of _samples) {
+  migratePrimaryFlags(s.data.devices, s.data.connections);
   s.stats.racks = s.data.racks.length;
   s.stats.devices = s.data.devices.length;
   s.stats.connections = s.data.connections.length;
@@ -659,6 +662,7 @@ export function getSamples(): SampleDef[] {
 
 export const SAMPLE_SOURCE = "sample-network.json";
 const _legacy = generateGeneral();
+migratePrimaryFlags(_legacy.devices, _legacy.connections);
 export const SAMPLE_FILE: SampleFile = _legacy;
 export const SAMPLE_JSON = JSON.stringify(_legacy, null, 2);
 export const SAMPLE_SNIPPET = JSON.stringify(

@@ -1,7 +1,7 @@
 // Miscellaneous utilities — device IP lookups, link state, date formatting, name incrementing, rack slot finding.
 
 import type { ImportSummary } from "./importer";
-import type { Connection, Device, DeviceType, Rack } from "./types";
+import type { Connection, Device, DeviceType, PrimaryIpRef, Rack, VlanSubConnection } from "./types";
 
 export const NON_NETWORKED_TYPES: Set<DeviceType> = new Set(["power", "accessory", "patch"]);
 
@@ -144,57 +144,164 @@ export function getConnectionIp(device: Device, conn: Connection): string | unde
   return undefined;
 }
 
-/** Whether the device has a connection with isPrimary explicitly set on its side. */
-export function isPrimaryExplicit(device: Device, connections: Connection[]): boolean {
+/** Resolve a device's primaryIp ref to its device-side IP, or undefined when the ref dangles. */
+function resolvePrimaryRef(device: Device, connections: Connection[]): string | undefined {
+  const ref = device.primaryIp;
+  if (!ref) return undefined;
   const name = device.name.toLowerCase();
+  const port = ref.port.toLowerCase();
   for (const c of connections) {
-    if (c.srcDevice.toLowerCase() === name && c.srcIp && c.srcIsPrimary) return true;
-    if (c.dstDevice.toLowerCase() === name && c.dstIp && c.dstIsPrimary) return true;
+    const isSrc = c.srcDevice.toLowerCase() === name && c.srcPort.toLowerCase() === port;
+    const isDst = c.dstDevice.toLowerCase() === name && c.dstPort.toLowerCase() === port;
+    if (!isSrc && !isDst) continue;
+    if (ref.vlanId != null) {
+      const v = c.vlans?.find((x) => x.vlanId === ref.vlanId);
+      const ip = v ? (isSrc ? v.srcIp : v.dstIp) : undefined;
+      if (ip) return ip;
+    } else {
+      const ip = isSrc ? c.srcIp : c.dstIp;
+      if (ip) return ip;
+    }
   }
-  return false;
+  return undefined;
+}
+
+/** Whether the device's primaryIp ref resolves to an IP on one of its connections. */
+export function isPrimaryExplicit(device: Device, connections: Connection[]): boolean {
+  return resolvePrimaryRef(device, connections) !== undefined;
 }
 
 /**
- * Resolve a device's primary IP from its connections.
- * 1. Find connections where the device has an IP
- * 2. If any has isPrimary = true on the device's side, return that IP
- * 3. Otherwise return the first connection's IP on the device's side
- * 4. Return undefined if no connections have IPs for this device
+ * Connection ids carrying the device's explicit primary mark: the connection the
+ * primaryIp ref resolves on, plus every bundle sibling involving this device.
+ * Bundles may span different peers (e.g. dual-homed active-passive NIC teaming),
+ * so membership follows bundleId alone. Empty when the ref is absent or dangles.
+ */
+export function getPrimaryConnectionIds(device: Device, connections: Connection[]): Set<string> {
+  const ids = new Set<string>();
+  const ref = device.primaryIp;
+  if (!ref || resolvePrimaryRef(device, connections) === undefined) return ids;
+  const name = device.name.toLowerCase();
+  const port = ref.port.toLowerCase();
+  const match = connections.find(
+    (c) =>
+      (c.srcDevice.toLowerCase() === name && c.srcPort.toLowerCase() === port) ||
+      (c.dstDevice.toLowerCase() === name && c.dstPort.toLowerCase() === port)
+  );
+  if (!match) return ids;
+  ids.add(match.id);
+  if (match.bundleId) {
+    for (const c of connections) {
+      if (c.bundleId !== match.bundleId) continue;
+      if (c.srcDevice.toLowerCase() === name || c.dstDevice.toLowerCase() === name) ids.add(c.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Resolve a device's primary IP.
+ * 1. If its primaryIp ref resolves to a device-side IP (cable-level or VLAN SVI), return that
+ * 2. Otherwise fall back to the first connection-level IP, then the first VLAN SVI IP
+ * 3. Return undefined if no connections have IPs for this device
  */
 export function getPrimaryIp(device: Device, connections: Connection[]): string | undefined {
+  const explicit = resolvePrimaryRef(device, connections);
+  if (explicit) return explicit;
+
   const name = device.name.toLowerCase();
-  const deviceConns = connections.filter(
-    (c) => c.srcDevice.toLowerCase() === name || c.dstDevice.toLowerCase() === name
-  );
-
-  // Collect connections with IPs on the device's side
-  const withIp: { ip: string; isPrimary: boolean }[] = [];
-  for (const c of deviceConns) {
+  let firstIp: string | undefined;
+  let firstVlanIp: string | undefined;
+  for (const c of connections) {
     const isSrc = c.srcDevice.toLowerCase() === name;
+    const isDst = c.dstDevice.toLowerCase() === name;
+    if (!isSrc && !isDst) continue;
     const ip = isSrc ? c.srcIp : c.dstIp;
-    const isPrimary = isSrc ? c.srcIsPrimary === true : c.dstIsPrimary === true;
-    if (ip) withIp.push({ ip, isPrimary });
+    if (ip && !firstIp) firstIp = ip;
+    for (const v of c.vlans ?? []) {
+      const vIp = isSrc ? v.srcIp : v.dstIp;
+      if (vIp && !firstVlanIp) firstVlanIp = vIp;
+    }
   }
+  return firstIp ?? firstVlanIp;
+}
 
-  if (withIp.length === 0) return undefined;
+/* ---- Legacy primary-flag migration ---- */
 
-  // Prefer explicitly marked primary
-  const primary = withIp.find((x) => x.isPrimary);
-  if (primary) return primary.ip;
+/** Primary flags as stored before they moved to Device.primaryIp. */
+export interface LegacyPrimaryFlags {
+  srcIsPrimary?: boolean;
+  dstIsPrimary?: boolean;
+}
+export type FlaggedConnection = Omit<Connection, "id" | "vlans" | "medium"> &
+  LegacyPrimaryFlags & { medium?: Connection["medium"]; vlans?: (VlanSubConnection & LegacyPrimaryFlags)[] };
 
-  // Fall back to first connection with an IP
-  return withIp[0].ip;
+/**
+ * Move legacy per-connection primary flags onto devices as primaryIp refs.
+ * First flagged IP wins per device: cable-level before VLAN SVI. Mutates both arrays.
+ */
+export function migratePrimaryFlags(
+  devices: { name: string; primaryIp?: PrimaryIpRef }[],
+  connections: FlaggedConnection[],
+): void {
+  for (const d of devices) {
+    if (d.primaryIp) continue;
+    const name = d.name.toLowerCase();
+    let ref: PrimaryIpRef | undefined;
+    for (const c of connections) {
+      const isSrc = c.srcDevice.toLowerCase() === name;
+      const isDst = c.dstDevice.toLowerCase() === name;
+      if (!isSrc && !isDst) continue;
+      const ip = isSrc ? c.srcIp : c.dstIp;
+      const flagged = isSrc ? c.srcIsPrimary : c.dstIsPrimary;
+      if (ip && flagged) {
+        ref = { port: isSrc ? c.srcPort : c.dstPort };
+        break;
+      }
+    }
+    if (!ref) {
+      for (const c of connections) {
+        const isSrc = c.srcDevice.toLowerCase() === name;
+        const isDst = c.dstDevice.toLowerCase() === name;
+        if (!isSrc && !isDst) continue;
+        for (const v of c.vlans ?? []) {
+          const ip = isSrc ? v.srcIp : v.dstIp;
+          const flagged = isSrc ? v.srcIsPrimary : v.dstIsPrimary;
+          if (ip && flagged) {
+            ref = { port: isSrc ? c.srcPort : c.dstPort, vlanId: v.vlanId };
+            break;
+          }
+        }
+        if (ref) break;
+      }
+    }
+    if (ref) d.primaryIp = ref;
+  }
+  for (const c of connections) {
+    delete c.srcIsPrimary;
+    delete c.dstIsPrimary;
+    for (const v of c.vlans ?? []) {
+      delete v.srcIsPrimary;
+      delete v.dstIsPrimary;
+    }
+  }
 }
 
 /**
- * Get all IPs for a device from its connections.
+ * Get all IPs for a device from its connections, including VLAN SVI IPs.
  */
 export function getDeviceIps(device: Device, connections: Connection[]): string[] {
   const name = device.name.toLowerCase();
   const ips: string[] = [];
   for (const c of connections) {
-    if (c.srcDevice.toLowerCase() === name && c.srcIp) ips.push(c.srcIp);
-    if (c.dstDevice.toLowerCase() === name && c.dstIp) ips.push(c.dstIp);
+    const isSrc = c.srcDevice.toLowerCase() === name;
+    const isDst = c.dstDevice.toLowerCase() === name;
+    if (isSrc && c.srcIp) ips.push(c.srcIp);
+    if (isDst && c.dstIp) ips.push(c.dstIp);
+    for (const v of c.vlans ?? []) {
+      if (isSrc && v.srcIp) ips.push(v.srcIp);
+      if (isDst && v.dstIp) ips.push(v.dstIp);
+    }
   }
   return ips;
 }

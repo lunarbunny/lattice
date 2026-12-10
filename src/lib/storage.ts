@@ -1,8 +1,8 @@
 // Versioned localStorage keys and the ViewMode type for persisted application state.
 
-export const KEY_DEVICES = "lattice.devices.v4";
+export const KEY_DEVICES = "lattice.devices.v5";
 export const KEY_RACKS = "lattice.racks.v3";
-export const KEY_CONNECTIONS = "lattice.connections.v3";
+export const KEY_CONNECTIONS = "lattice.connections.v4";
 export const KEY_PORT_TEMPLATES = "lattice.portTemplates.v1";
 
 // View settings keys (MainPage.tsx)

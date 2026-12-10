@@ -9,6 +9,8 @@ interface ConnectionData {
   remotePort: string;
   remoteIp?: string;
   vlans?: VlanSubConnection[];
+  /** Whether the local device is the connection's src side; VLAN IPs are stored src/dst-oriented. Defaults to true. */
+  localIsSrc?: boolean;
   bundleId?: string;
 }
 
@@ -23,6 +25,10 @@ interface Props {
   barColor?: string;
   primaryIp?: string;
   primaryColor?: string;
+  /** Connection ids carrying the explicit primary mark, bundle-expanded by the caller. */
+  primaryConnIds?: Set<string>;
+  /** VLAN id when the explicit primary is an SVI; cable-level otherwise. */
+  primaryVlanId?: number;
   noTruncate?: boolean;
   dimLocalName?: boolean;
   bundleProtocol?: string;
@@ -40,6 +46,8 @@ export default function ConnectionGroup({
   barColor,
   primaryIp,
   primaryColor,
+  primaryConnIds,
+  primaryVlanId,
   noTruncate,
   dimLocalName = true,
   bundleProtocol,
@@ -87,7 +95,7 @@ export default function ConnectionGroup({
           return groups.map((group, gi) => {
             const isBundled = group.bundleId !== null && group.items.length > 1;
             const renderRowCells = (c: ConnectionData, bundlePos: "first" | "last" | "middle" | "single", isMain: boolean) => {
-              const isPrimary = !!primaryIp && c.localIp === primaryIp;
+              const isPrimary = !!primaryIp && (c.localIp === primaryIp || (primaryVlanId == null && !!primaryConnIds?.has(c.id)));
               const radiusClass = bundlePos === "single" ? "rounded" : bundlePos === "first" ? "rounded-t" : bundlePos === "last" ? "rounded-b" : "";
               const barRadiusClass = bundlePos === "single" ? "rounded-full" : bundlePos === "first" ? "rounded-t" : bundlePos === "last" ? "rounded-b" : "";
               const cells = [
@@ -116,14 +124,25 @@ export default function ConnectionGroup({
                 </div>
               );
             };
-            const renderVlanCells = (c: ConnectionData, v: VlanSubConnection) => [
-              <div key={`vbar-${c.id}-${v.vlanId}`} />,
-              <div key={`vbadge-${c.id}-${v.vlanId}`} className="flex justify-end"><span className="rounded bg-violet-500/12 px-1.5 py-0.5 text-violet-400">{v.vlanId}</span></div>,
-              v.srcIp ? <span key={`vsip-${c.id}-${v.vlanId}`} className={`${ipTruncateClass} text-[9px] text-faint`}>{v.srcIp}</span> : <div key={`vsip-${c.id}-${v.vlanId}`} />,
-              <div key={`vcenter-${c.id}-${v.vlanId}`} />,
-              v.dstIp ? <span key={`vdip-${c.id}-${v.vlanId}`} className={`${ipTruncateClass} text-[9px] text-faint text-right`}>{v.dstIp}</span> : <div key={`vdip-${c.id}-${v.vlanId}`} />,
-              <div key={`vvlan-${c.id}-${v.vlanId}`} className="flex justify-end"><span className="rounded bg-violet-500/12 px-1.5 py-0.5 text-violet-400">VLAN</span></div>,
-            ];
+            const renderVlanCells = (c: ConnectionData, v: VlanSubConnection) => {
+              const localIsSrc = c.localIsSrc !== false;
+              const localIp = localIsSrc ? v.srcIp : v.dstIp;
+              const remoteIp = localIsSrc ? v.dstIp : v.srcIp;
+              const isPrimary = !!primaryIp && (localIp === primaryIp || (!!primaryConnIds?.has(c.id) && primaryVlanId === v.vlanId));
+              return [
+                <div key={`vbar-${c.id}-${v.vlanId}`} />,
+                <div key={`vbadge-${c.id}-${v.vlanId}`} className="flex justify-end"><span className="rounded bg-violet-500/12 px-1.5 py-0.5 text-violet-400">{v.vlanId}</span></div>,
+                localIp ? (
+                  <span key={`vsip-${c.id}-${v.vlanId}`} className={`${ipTruncateClass} text-[9px] ${isPrimary ? "font-semibold" : "text-faint"}`}
+                    style={isPrimary ? { color: primaryColor } : undefined}>
+                    {localIp}
+                  </span>
+                ) : <div key={`vsip-${c.id}-${v.vlanId}`} />,
+                <div key={`vcenter-${c.id}-${v.vlanId}`} />,
+                remoteIp ? <span key={`vdip-${c.id}-${v.vlanId}`} className={`${ipTruncateClass} text-[9px] text-faint text-right`}>{remoteIp}</span> : <div key={`vdip-${c.id}-${v.vlanId}`} />,
+                <div key={`vvlan-${c.id}-${v.vlanId}`} className="flex justify-end"><span className="rounded bg-violet-500/12 px-1.5 py-0.5 text-violet-400">VLAN</span></div>,
+              ];
+            };
             const renderVlanBlock = (c: ConnectionData) => c.vlans?.length ? (
               <div key={`vlans-${c.id}`} className="col-span-full grid grid-cols-subgrid items-center gap-y-0.5">
                 {c.vlans.flatMap(v => renderVlanCells(c, v))}

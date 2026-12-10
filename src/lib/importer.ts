@@ -195,9 +195,6 @@ function parseConnections(raw: unknown, deviceNames: Set<string>, warnings: stri
       }
     }
 
-    const srcIsPrimary = obj.srcIsPrimary === true ? true : undefined;
-    const dstIsPrimary = obj.dstIsPrimary === true ? true : undefined;
-
     // Optional VLAN trunk sub-connections
     let vlans: VlanSubConnection[] | undefined;
     if (Array.isArray(obj.vlans) && obj.vlans.length > 0) {
@@ -232,7 +229,7 @@ function parseConnections(raw: unknown, deviceNames: Set<string>, warnings: stri
     const bundleId = typeof obj.bundleId === "string" && obj.bundleId.trim() ? obj.bundleId.trim() : undefined;
     const bundleProtocol = typeof obj.bundleProtocol === "string" && obj.bundleProtocol.trim() ? obj.bundleProtocol.trim() : undefined;
 
-    conns.push({ id: makeId(), srcDevice, dstDevice, srcPort, dstPort, medium, srcIp, dstIp, srcIsPrimary, dstIsPrimary, vlans, bundleId, bundleProtocol });
+    conns.push({ id: makeId(), srcDevice, dstDevice, srcPort, dstPort, medium, srcIp, dstIp, vlans, bundleId, bundleProtocol });
   });
   return conns;
 }
@@ -384,9 +381,29 @@ export function parseImportPayload(
       warnings.push(`"${name}": portTemplate must be a string — ignored`);
     }
 
+    // Primary IP reference — a local port, optionally with a VLAN ID for an SVI
+    let primaryIp: Device["primaryIp"];
+    if (typeof obj.primaryIp === "object" && obj.primaryIp !== null && !Array.isArray(obj.primaryIp)) {
+      const p = obj.primaryIp as Record<string, unknown>;
+      if (typeof p.port === "string" && p.port.trim()) {
+        let vlanId: number | undefined;
+        if (p.vlanId != null) {
+          const n = Number(p.vlanId);
+          if (Number.isInteger(n) && n >= 1 && n <= 4094) vlanId = n;
+          else warnings.push(`"${name}": primaryIp.vlanId must be an integer 1–4094 — ignored`);
+        }
+        primaryIp = { port: p.port.trim(), vlanId };
+      } else {
+        warnings.push(`"${name}": primaryIp.port must be a non-empty string — ignored`);
+      }
+    } else if (obj.primaryIp != null) {
+      warnings.push(`"${name}": primaryIp must be an object { port, vlanId? } — ignored`);
+    }
+
     added.push({
       id: makeId(),
       name,
+      primaryIp,
       notes:
         typeof obj.notes === "string"
           ? obj.notes

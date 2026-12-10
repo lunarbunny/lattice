@@ -11,10 +11,20 @@ export type DeviceType =
   | "patch"
   | "accessory";
 
+/** Reference to the device-side IP of a connection port, optionally on one of its VLAN sub-interfaces. */
+export interface PrimaryIpRef {
+  /** Local port name on the device, e.g. "nic1-p1" (matched case-insensitively) */
+  port: string;
+  /** VLAN ID on that port, when the primary IP is an SVI rather than the cable-level IP */
+  vlanId?: number;
+}
+
 export interface Device {
   id: string;
   name: string;
   notes: string;
+  /** The device's primary IP for subnet grouping, resolved from its connection port (or VLAN SVI) */
+  primaryIp?: PrimaryIpRef;
   /** Manufacturer model, e.g. "Oring RGS-P9000" — secondary metadata, shown on hover/inspect */
   model?: string;
   /** Reference to a declared rack's `id` */
@@ -77,10 +87,6 @@ export interface Connection {
   srcIp?: string;
   /** CIDR IP on the destination device's interface, e.g. "10.10.0.1/24" */
   dstIp?: string;
-  /** Marks srcIp as the source device's primary IP for subnet grouping */
-  srcIsPrimary?: boolean;
-  /** Marks dstIp as the destination device's primary IP for subnet grouping */
-  dstIsPrimary?: boolean;
   /** VLAN trunk sub-connections — each carries a tagged VLAN ID with optional SVI IPs. */
   vlans?: VlanSubConnection[];
   /** Shared ID grouping this connection into a multi-link bundle (e.g. LACP port-channel). */

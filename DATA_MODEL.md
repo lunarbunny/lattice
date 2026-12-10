@@ -14,12 +14,12 @@ The store (`store.tsx`) uses the same TypeScript types as the runtime classes de
 - **`readPortTemplates`**: Validates port template records, requiring a non-empty `name` and a non-empty `ports` array of strings.
 
 **Storage keys are versioned** to support schema evolution:
-- `lattice.devices.v4`
+- `lattice.devices.v5`
 - `lattice.racks.v3`
-- `lattice.connections.v3`
+- `lattice.connections.v4`
 - `lattice.portTemplates.v1`
 
-When the schema changes in a breaking way, the version number is incremented, and old data is either migrated or discarded.
+When the schema changes in a breaking way, the version number is incremented, and old data is either migrated or discarded. The v4→v5 (devices) / v3→v4 (connections) migration converts legacy `srcIsPrimary`/`dstIsPrimary` flags on connections and VLANs into device-level `primaryIp` references (`migratePrimaryFlags` in `helpers.ts`).
 
 ---
 
@@ -33,6 +33,7 @@ Represents a network device (router, switch, server, etc.) in the inventory.
 |----------|------|----------|-------------|
 | `id` | `string` | Yes | Unique identifier (UUID) |
 | `name` | `string` | Yes | Device name (e.g., "core-switch-01") |
+| `primaryIp` | `PrimaryIpRef` | No | The device's primary IP for subnet grouping: `{ port, vlanId? }` referencing a local port (and optionally a VLAN SVI on it). Resolved to the device-side IP of the matching connection; falls back to a heuristic when the ref dangles |
 | `notes` | `string` | Yes | User notes or description |
 | `model` | `string` | No | Manufacturer model (e.g., "Oring RGS-P9000") |
 | `rackId` | `string` | No | Reference to a Rack's `id` — which rack this device is mounted in |
@@ -68,8 +69,6 @@ Represents a network connection between two devices. Connections can optionally 
 | `medium` | `CableMedium` | Yes | Cable type: `"ethernet"` or `"fibre"` |
 | `srcIp` | `string` | No | CIDR IP on source device's interface (e.g., "10.10.0.2/24") |
 | `dstIp` | `string` | No | CIDR IP on destination device's interface (e.g., "10.10.0.1/24") |
-| `srcIsPrimary` | `boolean` | No | Marks `srcIp` as the source device's primary IP for subnet grouping |
-| `dstIsPrimary` | `boolean` | No | Marks `dstIp` as the destination device's primary IP for subnet grouping |
 | `vlans` | `VlanSubConnection[]` | No | VLAN trunk sub-connections — each carries a tagged VLAN ID with optional SVI IPs for L3 routing |
 | `bundleId` | `string` | No | Shared ID grouping this connection into a multi-link bundle (e.g. LACP port-channel). Connections sharing a `bundleId` should have identical `vlans` |
 | `bundleProtocol` | `string` | No | Bundle aggregation protocol, e.g. `"802.3ad"`, `"active-passive"`, `"balance-rr"`, or any custom string |
@@ -90,6 +89,10 @@ A single VLAN sub-connection on a trunk port, with optional SVI (Switch Virtual 
 | `srcIp` | `string` | No | CIDR IP on the source device's SVI for this VLAN (e.g., "10.10.0.2/24") |
 | `dstIp` | `string` | No | CIDR IP on the destination device's SVI for this VLAN (e.g., "10.10.0.1/24") |
 | `notes` | `string` | No | Free-text note describing what this VLAN is for |
+
+Primary IPs are no longer flagged on connections or VLANs — each device points at its primary via `Device.primaryIp` (`{ port, vlanId? }`).
+
+When the referenced connection belongs to a bundle (`bundleId`), the primary mark applies to every member of that bundle involving the device — including members with different peers, since bundles may be dual-homed (e.g. active-passive NIC teaming to two routers). The stored ref still points at a single port. Bundle expansion is derived at render time by `getPrimaryConnectionIds` in `helpers.ts` (drawer highlights and the editor's P toggle), not stored.
 
 ### PortTemplate
 
